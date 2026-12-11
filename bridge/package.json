@@ -1,0 +1,16 @@
+{
+  "name": "defterify-local-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Defterify Yerel Köprü Servisi (GİB e-Tebligat, SGK e-Vizite, İŞKUR & NACE Senkronizasyonu)",
+  "scripts": {
+    "start": "node server.js",
+    "install-browser": "npx playwright install chromium"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "playwright": "^1.52.0"
+  }
+}

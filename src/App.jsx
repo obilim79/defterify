@@ -48,7 +48,22 @@ import {
   Unlock,
   AlertTriangle,
   Printer,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Briefcase,
+  ShieldCheck,
+  Zap,
+  Bell,
+  UserCheck,
+  Calculator,
+  Send,
+  CheckSquare,
+  Square,
+  Server,
+  Key,
+  Eye,
+  EyeOff,
+  Globe,
+  ExternalLink
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -63,6 +78,14 @@ import {
   Legend,
   CartesianGrid
 } from 'recharts';
+import {
+  DEFAULT_SGK_ISKOLU_LIST,
+  DEFAULT_ISKUR_PROFESSION_CODES,
+  OFFICIAL_PORTAL_URLS,
+  mergeCatalogItems,
+  parseIskurCatalogText,
+  parseNaceCatalogText
+} from './data/officialCatalogs.js';
 
 // ============================================================================
 // HATA YAKALAMA BİLEŞENİ (BEYAZ EKRAN KORUMASI)
@@ -148,8 +171,17 @@ const DEFAULT_ACCOUNTS = [
   { code: '320', name: 'Satıcılar', type: 'pasif', isMain: true },
   { code: '320.01', name: 'Tedarikçi A (Cari)', type: 'pasif', isMain: false },
   { code: '320.02', name: 'Tedarikçi B (Cari)', type: 'pasif', isMain: false },
+  { code: '335', name: 'Personele Borçlar', type: 'pasif', isMain: true },
+  { code: '335.01', name: 'Ödenecek Personel Ücretleri', type: 'pasif', isMain: false },
+  { code: '336', name: 'Diğer Çeşitli Borçlar', type: 'pasif', isMain: true },
+  { code: '336.01', name: 'Ödenecek İşyeri Kiraları (Mal Sahibi)', type: 'pasif', isMain: false },
   { code: '360', name: 'Ödenecek Vergi ve Fonlar', type: 'pasif', isMain: true },
   { code: '360.01', name: 'Ödenecek KDV', type: 'pasif', isMain: false },
+  { code: '360.02', name: 'Ödenecek Gelir Vergisi (Muhtasar)', type: 'pasif', isMain: false },
+  { code: '360.03', name: 'Ödenecek Damga Vergisi', type: 'pasif', isMain: false },
+  { code: '360.04', name: 'Ödenecek Kira Stopajı (Muhtasar)', type: 'pasif', isMain: false },
+  { code: '361', name: 'Ödenecek Sosyal Güvenlik Kesintileri', type: 'pasif', isMain: true },
+  { code: '361.01', name: 'Ödenecek SGK Primleri', type: 'pasif', isMain: false },
   { code: '391', name: 'Hesaplanan KDV', type: 'pasif', isMain: true },
   { code: '391.01', name: 'Hesaplanan KDV', type: 'pasif', isMain: false },
 
@@ -187,6 +219,8 @@ const DEFAULT_ACCOUNTS = [
   // 7 - MALİYET / GİDER HESAPLARI
   { code: '710', name: 'Direkt İlk Madde ve Malzeme Giderleri', type: 'gider', isMain: true },
   { code: '710.01', name: 'Üretim Hammadde Giderleri', type: 'gider', isMain: false },
+  { code: '720', name: 'Direkt İşçilik Giderleri', type: 'gider', isMain: true },
+  { code: '720.01', name: 'Üretim Personeli Ücret ve SGK Giderleri', type: 'gider', isMain: false },
   { code: '770', name: 'Genel Yönetim ve Yaşam Giderleri', type: 'gider', isMain: true },
   { code: '770.01', name: 'Market ve Gıda Giderleri', type: 'gider', isMain: false },
   { code: '770.02', name: 'Kira ve Aidat Giderleri', type: 'gider', isMain: false },
@@ -195,6 +229,7 @@ const DEFAULT_ACCOUNTS = [
   { code: '770.05', name: 'Yeme-İçme ve Sosyal Yaşam', type: 'gider', isMain: false },
   { code: '770.06', name: 'Sağlık ve Giyim Giderleri', type: 'gider', isMain: false },
   { code: '770.07', name: 'Eğitim, Yazılım ve Abonelikler', type: 'gider', isMain: false },
+  { code: '770.08', name: 'Yönetim Personeli Ücret ve SGK Giderleri', type: 'gider', isMain: false },
   { code: '771', name: 'Genel Yönetim Giderleri Yansıtma Hesabı', type: 'gider', isMain: true },
   { code: '771.01', name: 'GYG Yansıtma Hesabı', type: 'gider', isMain: false },
   { code: '780', name: 'Finansman Giderleri', type: 'gider', isMain: true },
@@ -269,11 +304,11 @@ const PAGE_HINTS = {
     ],
   },
   'reports:nakit': {
-    title: 'Nakit Akış Tablosu',
-    summary: 'Kâğıt üzerindeki kâr yerine, 100 Kasa ve 102 Banka hesaplarınıza gerçekten giren ve çıkan nakit parayı gösterir.',
+    title: 'Nakit Akış Tablosu & Forecast',
+    summary: 'Kâğıt üzerindeki kâr yerine 100 Kasa ve 102 Banka hesaplarına gerçekten giren-çıkan parayı ve bekleyen çek/vade projeksiyonunu gösterir.',
     steps: [
-      'Kredi kartı harcamaları nakit çıkışı sayılmaz; ancak kart borcunu bankadan ödediğinizde nakit çıkışı olarak yansır.',
-      'Akışlar 3 gruba ayrılır: Günlük Yaşam (İşletme), Yatırım (Fon/Altın/Araç) ve Finansman (Kredi/Sermaye).',
+      'Gerçekleşen Nakit Akışı yalnızca 100 Kasa ve 102 Bankaya fiilen giren-çıkan parayı (İşletme, Yatırım, Finansman) gösterir.',
+      'Alt bölümdeki Cash Flow Forecast (Nakit Akış Projeksiyonu) ise henüz ödenmemiş 103 Verilen Çekler, 101 Alınan Çekler, 120/320 cariler ve 309 kart borçlarını hesaba katarak gelecek serbest nakdinizi öngörür.',
     ],
   },
   'reports:cari': {
@@ -332,6 +367,33 @@ const PAGE_HINTS = {
       'Dönem Sonu Virman → Kapanış Fişi → Açılış Fişi sırasıyla tüm yıl sonu muhasebe kapanışını otomatik tamamlayabilirsiniz.',
     ],
   },
+  'reports:bordro': {
+    title: 'Bordro, Personel & SGK İşkolu Kodu',
+    summary: 'Firmanızın SGK İşkolu (NACE) kodunu ve tehlike sınıfını belirleyerek personel bordrolarını otomatik hesaplar ve TDHP tahakkuk fişine dönüştürür.',
+    steps: [
+      'SGK İşkolu Kodu (NACE): İşkolunu seçtiğinizde tehlike sınıfı, kısa vadeli sigorta kolları oranı (KVSK) ve imalat/genel 5510 teşvik oranı otomatik uygulanır.',
+      'Personel Kartı: Brütten Nete veya Netten Brüte maaş, normal/emekli statüsü ve Üretim (720) / Yönetim (770) departman ayrımı yapabilirsiniz.',
+      'Tek Tuşla Tahakkuk: Hesaplanan bordroyu 720/770 Borç — 335/360/361 Alacak şeklinde tek dokunuşla yevmiye defterine işleyebilirsiniz.',
+    ],
+  },
+  bordro: {
+    title: 'Detaylı SGK & Bordro Modülü',
+    summary: 'Tam kapsamlı personel özlük, puantaj, fazla mesai, teşvik (05510/06111/SGDP), BES, engellilik indirimi, ücret pusulası ve MUHSGK icmal modülüdür.',
+    steps: [
+      'SGK İşyeri & NACE: İşkolu kodunuzu seçin veya yerel köprü/CSV ile SGK listesini güncelleyin.',
+      'Puantaj & Kazançlar: Her personel için fazla mesai (%50/%100), prim/ikramiye, yol/yemek, engellilik derecesi ve BES kesintisini tanımlayın.',
+      'Ücret Pusulası & Tahakkuk: Her personelin imzalı ücret pusulasını PDF/Yazdır olarak alın ve tek tuşla TDHP bordro tahakkuk fişini kesin.',
+    ],
+  },
+  emukellef: {
+    title: 'e-Mükellef, Toplu İşlemler & Zirve Entegrasyonu',
+    summary: 'Firmalara tek tek girmeden toplu kira/bordro giderleştirme, Zirve Excel fiş aktarımı, GİB e-Tebligat çekme ve SGK e-Vizite rapor onaylama sağlar.',
+    steps: [
+      'Tek Tuşla Toplu Giderleştirme: Seçtiğiniz tüm firmaların aylık kira (stopajlı/faturalı) ve bordro tahakkuk fişlerini tek tıkla aynı anda kesin.',
+      'GİB e-Tebligat & SGK e-Vizite: Her firma için yerel köprüyle GİB/SGK sayfalarını açıp güvenlik kodunu girdikten sonra e-Tebligat ve istirahat raporlarını çekip onaylayabilirsiniz.',
+      'Zirve Excel Aktarımı: Seçili firmaların fişlerini Zirve Muhasebe "Excelden Fiş Aktar" formatına birebir uygun .xls dosyası olarak indirin.',
+    ],
+  },
   settings: {
     title: 'Hesap Planı, Firma & Yedekleme',
     summary: 'Birden fazla firma yönetebilir, yeni TDHP hesap kodları açabilir ve verilerinizi JSON olarak yedekleyebilirsiniz.',
@@ -353,7 +415,7 @@ const TDHP_GUIDE_ITEMS = [
 ];
 
 // ============================================================================
-// ÖRNEK BAŞLANGIÇ YEVMİYE FİŞLERİ (UYGULAMA AÇILDIĞINDA RAPORLARI GÖSTERMEK İÇİN)
+// ÖRNEK BAŞLANGIÇ YEVMİYE FİŞLERİ
 // ============================================================================
 const getCurrentMonthPrefix = () => {
   const now = new Date();
@@ -535,6 +597,9 @@ const STORAGE_KEYS = {
   COMPANIES: 'tdhp_personal_companies_v1',
   ACTIVE_COMPANY: 'tdhp_personal_active_company_v1',
   DARK_MODE: 'tdhp_personal_dark_mode_v1',
+  ISKUR_CATALOG: 'defterify_iskur_catalog_v1',
+  NACE_CATALOG: 'defterify_nace_catalog_v1',
+  BRIDGE_URL: 'defterify_bridge_url_v1',
 };
 
 const ensureCoreAccounts = (accList) => {
@@ -544,10 +609,11 @@ const ensureCoreAccounts = (accList) => {
     '101', '101.01', '103', '103.01', '120', '120.01',
     '150', '150.01', '152', '152.01', '153', '153.01',
     '190', '190.01', '191', '191.01',
-    '320', '320.01', '360', '360.01', '391', '391.01',
+    '320', '320.01', '335', '335.01', '336', '336.01',
+    '360', '360.01', '360.02', '360.03', '360.04', '361', '361.01', '391', '391.01',
     '590', '590.01', '591', '591.01',
     '620', '620.01', '621', '621.01', '632', '632.01', '660', '660.01', '690', '690.01',
-    '710', '710.01', '771', '771.01', '781', '781.01',
+    '710', '710.01', '720', '720.01', '770.08', '771', '771.01', '781', '781.01',
   ];
   const missingCore = DEFAULT_ACCOUNTS.filter(
     (d) => coreCodes.includes(d.code) && !existingCodes.has(d.code)
@@ -556,12 +622,732 @@ const ensureCoreAccounts = (accList) => {
 };
 
 // ============================================================================
+// SGK İŞKOLU KODLARI (NACE REV.2) VE BORDRO HESAPLAMA MOTORU
+// ============================================================================
+const SGK_ISKOLU_LIST = DEFAULT_SGK_ISKOLU_LIST;
+const ISKUR_PROFESSION_CODES = DEFAULT_ISKUR_PROFESSION_CODES;
+
+// Personel Statüleri / SGK Belge Türleri
+const PERSONNEL_STATUTES = [
+  { id: 'normal', label: 'Normal Çalışan (4/A)', belgeTuru: '01', desc: 'Tam sigortalı, GV ve DV tabi' },
+  { id: 'emekli', label: 'Emekli Çalışan (SGDP)', belgeTuru: '02', desc: 'SGDP %7,5 işçi + %22,5+KVSK işveren' },
+  { id: 'kapici', label: 'Kapıcı / Konut Hizmetlisi', belgeTuru: '01', desc: 'GVK Md.23/6 gereği GV ve DV MUAF' },
+  { id: 'emekli_kapici', label: 'Emekli Kapıcı (SGDP + Muaf)', belgeTuru: '02', desc: 'SGDP tabi, GV ve DV MUAF' },
+  { id: 'stajyer', label: 'Stajyer / Çırak (3308 SK)', belgeTuru: '22', desc: 'GV/DV muaf, sadece KVSK+GSS primi' },
+  { id: 'huzur_hakki', label: 'Yönetim Kurulu / Huzur Hakkı', belgeTuru: '00', desc: 'SGK muaf, sadece GV ve DV tabi' },
+];
+
+// Kapsamlı SGK Kanun & Teşvik Maddeleri
+const SGK_LAW_CODES = [
+  { code: '05510', label: '05510 - Hazine Teşviki (İmalat %5 / Genel %4)', desc: 'Düzenli prim ödeyen işveren indirimi' },
+  { code: '00000', label: '00000 - Kanunsuz / Standart', desc: 'Teşviksiz tam SGK işveren primi' },
+  { code: '06111', label: '06111 - Genç / Kadın / MYK İstihdam Teşviki', desc: 'İşveren SGK hissesi tamamen karşılanır' },
+  { code: '14857', label: '14857 - Engelli İstihdamı Teşviki', desc: 'Engelli personel işveren hissesi %100 teşvik' },
+  { code: '27103', label: '27103 - İlave İstihdam (İmalat / Bilişim)', desc: 'Prim desteği (yüksek tavanlı teşvik)' },
+  { code: '17103', label: '17103 - İlave İstihdam (Diğer Sektörler)', desc: 'Asgari ücret üzerinden işveren+işçi desteği' },
+  { code: '05746', label: '05746 - Ar-Ge / Tasarım Personeli', desc: 'İşveren hissesinin %50’si + GV stopaj teşviki' },
+  { code: '04691', label: '04691 - Teknokent / TGB Personeli', desc: 'GV/DV muafiyeti + %50 SGK işveren desteği' },
+  { code: '06486', label: '06486 - Bölgesel İlave 6 Puan Teşvik', desc: '5510 indirimi + ilave 6 puan işveren indirimi' },
+  { code: 'SGDP', label: 'SGDP - Emekli Sosyal Güvenlik Destek', desc: 'Emekli çalışanlar (Belge Türü 02)' },
+];
+
+// Resmi SGK Eksik Gün Neden Kodları
+const SGK_MISSING_DAY_CODES = [
+  { code: '', label: 'Eksik Gün Yok (Tam Çalışma)' },
+  { code: '01', label: '01 - İstirahat (Sağlık Raporu)' },
+  { code: '06', label: '06 - Kısmi İstihdam (Part-Time)' },
+  { code: '07', label: '07 - Puantaj Kayıtları' },
+  { code: '10', label: '10 - Genel Hayatı Etkileyen Olaylar' },
+  { code: '12', label: '12 - Birden Fazla Neden' },
+  { code: '15', label: '15 - Devamsızlık / Mazeretsiz' },
+  { code: '21', label: '21 - Diğer Ücretsiz İzin' },
+  { code: '23', label: '23 - Yarım Çalışma Ödeneği' },
+];
+
+// Puantaj Gün Kodları ve Renk Paleti
+const ATTENDANCE_CODES = [
+  { code: 'N', label: 'Normal', paid: true, color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { code: 'T', label: 'Hafta Tatili', paid: true, color: 'bg-sky-50 text-sky-700 border-sky-200' },
+  { code: 'B', label: 'Ulusal Bayr.', paid: true, color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  { code: 'D', label: 'Dini Bayram', paid: true, color: 'bg-violet-50 text-violet-700 border-violet-200' },
+  { code: 'Y', label: 'Yıllık İzin', paid: true, color: 'bg-teal-50 text-teal-700 border-teal-200' },
+  { code: 'U', label: 'Ücretli İzin', paid: true, color: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
+  { code: 'R', label: 'Raporlu', paid: false, color: 'bg-amber-100 text-amber-800 border-amber-300' },
+  { code: 'Z', label: 'Ücretsiz İzin', paid: false, color: 'bg-rose-50 text-rose-700 border-rose-200' },
+  { code: 'M', label: 'Mazeretsiz', paid: false, color: 'bg-red-100 text-red-800 border-red-300' },
+];
+
+const TR_FIXED_NATIONAL_HOLIDAYS = {
+  '01-01': 'Yılbaşı',
+  '04-23': '23 Nisan Ulusal Egemenlik',
+  '05-01': '1 Mayıs Emek ve Dayanışma',
+  '05-19': '19 Mayıs Gençlik ve Spor',
+  '07-15': '15 Temmuz Demokrasi Günü',
+  '08-30': '30 Ağustos Zafer Bayramı',
+  '10-29': '29 Ekim Cumhuriyet Bayramı',
+};
+
+const TR_RELIGIOUS_HOLIDAYS = {
+  '2025-03-30': 'Ramazan B. 1. Gün',
+  '2025-03-31': 'Ramazan B. 2. Gün',
+  '2025-04-01': 'Ramazan B. 3. Gün',
+  '2025-06-06': 'Kurban B. 1. Gün',
+  '2025-06-07': 'Kurban B. 2. Gün',
+  '2025-06-08': 'Kurban B. 3. Gün',
+  '2025-06-09': 'Kurban B. 4. Gün',
+  '2026-03-20': 'Ramazan B. 1. Gün',
+  '2026-03-21': 'Ramazan B. 2. Gün',
+  '2026-03-22': 'Ramazan B. 3. Gün',
+  '2026-05-27': 'Kurban B. 1. Gün',
+  '2026-05-28': 'Kurban B. 2. Gün',
+  '2026-05-29': 'Kurban B. 3. Gün',
+  '2026-05-30': 'Kurban B. 4. Gün',
+  '2027-03-09': 'Ramazan B. 1. Gün',
+  '2027-03-10': 'Ramazan B. 2. Gün',
+  '2027-03-11': 'Ramazan B. 3. Gün',
+  '2027-05-16': 'Kurban B. 1. Gün',
+  '2027-05-17': 'Kurban B. 2. Gün',
+  '2027-05-18': 'Kurban B. 3. Gün',
+  '2027-05-19': 'Kurban B. 4. Gün',
+};
+
+function getMonthDaysCount(yearMonth) {
+  const [y, m] = (yearMonth || getCurrentMonthPrefix()).split('-').map(Number);
+  if (!y || !m) return 30;
+  return new Date(y, m, 0).getDate();
+}
+
+function getHolidayInfo(yearMonth, dayNum) {
+  const dd = String(dayNum).padStart(2, '0');
+  const full = `${yearMonth}-${dd}`;
+  const mmdd = `${yearMonth.slice(5, 7)}-${dd}`;
+  if (TR_RELIGIOUS_HOLIDAYS[full]) return { code: 'D', name: TR_RELIGIOUS_HOLIDAYS[full] };
+  if (TR_FIXED_NATIONAL_HOLIDAYS[mmdd]) return { code: 'B', name: TR_FIXED_NATIONAL_HOLIDAYS[mmdd] };
+  return null;
+}
+
+function buildCalendarAttendanceGrid(yearMonth, weekendMode = 'sun') {
+  const [y, m] = (yearMonth || getCurrentMonthPrefix()).split('-').map(Number);
+  const daysInMonth = getMonthDaysCount(yearMonth);
+  const grid = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const hol = getHolidayInfo(yearMonth, d);
+    if (hol) {
+      grid.push(hol.code);
+      continue;
+    }
+    const dow = new Date(y, m - 1, d).getDay();
+    if (dow === 0 || (weekendMode === 'sat_sun' && dow === 6)) {
+      grid.push('T');
+    } else {
+      grid.push('N');
+    }
+  }
+  return grid;
+}
+
+function summarizeAttendanceGrid(grid, yearMonth) {
+  const daysInMonth = grid?.length || getMonthDaysCount(yearMonth);
+  const counts = { N: 0, T: 0, B: 0, D: 0, Y: 0, U: 0, R: 0, Z: 0, M: 0 };
+  (grid || []).forEach((c) => {
+    if (counts[c] !== undefined) counts[c] += 1;
+  });
+  const paidCalendarDays = counts.N + counts.T + counts.B + counts.D + counts.Y + counts.U;
+  const unpaidDays = counts.R + counts.Z + counts.M;
+  const sgkDays = unpaidDays === 0 ? 30 : Math.min(30, paidCalendarDays);
+  const missingDays = unpaidDays === 0 ? 0 : Math.max(0, daysInMonth - paidCalendarDays);
+  const suggestedMissingCode =
+    missingDays === 0
+      ? ''
+      : counts.R > 0 && counts.Z === 0 && counts.M === 0
+      ? '01'
+      : counts.M > 0 && counts.R === 0 && counts.Z === 0
+      ? '15'
+      : counts.Z > 0 && counts.R === 0 && counts.M === 0
+      ? '21'
+      : '12';
+  return {
+    daysInMonth,
+    counts,
+    paidCalendarDays,
+    unpaidDays,
+    sgkDays,
+    missingDays,
+    suggestedMissingCode,
+  };
+}
+
+const createDefaultRentConfig = (withSamples = true) => ({
+  rentType: 'stopajli',
+  calcMode: 'net',
+  amount: withSamples ? 20000 : 0,
+  stopajRate: 20,
+  vatRate: 20,
+  paymentMethod: '336.01',
+  landlordName: withSamples ? 'Mal Sahibi' : '',
+});
+
+const createDefaultEmukellef = (companyName = 'Firma') => {
+  const ym = getCurrentMonthPrefix();
+  return {
+    vkn: '1234567890',
+    lastSync: '',
+    credentials: {
+      useSmmmLogin: false,
+      gibUserCode: '',
+      gibPassword: '',
+      gibPin: '',
+      sgkUser: '',
+      sgkWorkplaceCode: '',
+      sgkSystemPass: '',
+      sgkWorkplacePass: '',
+    },
+    notifications: [
+      {
+        id: `ntf-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        source: 'GİB e-Tebligat',
+        date: `${ym}-05`,
+        title: `${companyName} - KDV / Muhtasar beyanname hatırlatma bildirimi`,
+        status: 'okunmadi',
+      },
+    ],
+    reports: [
+      {
+        id: `rep-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        employeeName: 'Ahmet Yılmaz',
+        type: 'Hastalık İstirahat Raporu',
+        days: 2,
+        startDate: `${ym}-08`,
+        endDate: `${ym}-09`,
+        status: 'onay_bekliyor',
+      },
+    ],
+  };
+};
+
+function calcLegalAnnualLeaveDays(startDateStr) {
+  if (!startDateStr) return 14;
+  const start = new Date(startDateStr + 'T00:00:00');
+  const now = new Date();
+  if (Number.isNaN(start.getTime())) return 14;
+  const years = (now - start) / (1000 * 60 * 60 * 24 * 365.25);
+  if (years < 1) return 0;
+  if (years < 6) return 14;
+  if (years < 15) return 20;
+  return 26;
+}
+
+const createDefaultPayroll = (withSamples = true) => {
+  const ym = getCurrentMonthPrefix();
+  const sampleEmployees = withSamples
+    ? [
+        {
+          id: 'emp-1',
+          tcNo: '12345678901',
+          name: 'Ahmet Yılmaz',
+          role: 'Operasyon / Üretim Uzmanı',
+          professionCode: '8189.02',
+          iban: 'TR33 0006 1005 1978 6457 8413 26',
+          phone: '0532 111 22 33',
+          contractType: 'Belirsiz Süreli',
+          startDate: '2024-03-01',
+          exitDate: '',
+          exitReason: '',
+          missingDayReason: '',
+          department: 'uretim',
+          status: 'normal',
+          lawCode: '05510',
+          salaryType: 'brut',
+          amount: 38000,
+          days: 30,
+          weekendDays: 4,
+          overtimeHours50: 0,
+          overtimeHours100: 0,
+          bonus: 0,
+          mealAllowance: 3600,
+          transportAllowance: 1800,
+          besDeduction: true,
+          besFundType: 'Faizsiz',
+          privateHealthInsurance: 0,
+          alimony: 0,
+          advanceDeduction: 0,
+          garnishments: [],
+          disabilityDegree: 0,
+          cumulativeTaxBase: 0,
+          apply5510: true,
+        },
+        {
+          id: 'emp-2',
+          tcNo: '23456789012',
+          name: 'Ayşe Demir',
+          role: 'İdari İşler & Muhasebe',
+          professionCode: '4311.01',
+          iban: 'TR64 0006 2000 4512 0006 2987 41',
+          phone: '0533 222 33 44',
+          contractType: 'Belirsiz Süreli',
+          startDate: '2021-09-15',
+          exitDate: '',
+          exitReason: '',
+          missingDayReason: '',
+          department: 'yonetim',
+          status: 'normal',
+          lawCode: '05510',
+          salaryType: 'net',
+          amount: 34000,
+          days: 30,
+          weekendDays: 4,
+          overtimeHours50: 0,
+          overtimeHours100: 0,
+          bonus: 0,
+          mealAllowance: 3000,
+          transportAllowance: 1500,
+          besDeduction: false,
+          besFundType: 'Faizli',
+          privateHealthInsurance: 1200,
+          alimony: 0,
+          advanceDeduction: 0,
+          garnishments: [],
+          disabilityDegree: 0,
+          cumulativeTaxBase: 0,
+          apply5510: true,
+        },
+      ]
+    : [];
+
+  const sampleAttendances = withSamples
+    ? {
+        [ym]: {
+          'emp-1': (() => {
+            const g = buildCalendarAttendanceGrid(ym, 'sun');
+            const s = summarizeAttendanceGrid(g, ym);
+            return {
+              days: s.sgkDays,
+              weekendDays: s.counts.T,
+              overtimeHours50: 6,
+              overtimeHours100: 0,
+              overtimeHoursHoliday: 0,
+              overtimeHoursNight: 0,
+              missingHours: 0,
+              bonus: 2500,
+              mealAllowance: 3600,
+              transportAllowance: 1800,
+              familyAllowance: 0,
+              advanceDeduction: 0,
+              otherDeduction: 0,
+              missingDayReason: '',
+              weekendMode: 'sun',
+              dailyGrid: g,
+            };
+          })(),
+          'emp-2': (() => {
+            const g = buildCalendarAttendanceGrid(ym, 'sun');
+            const s = summarizeAttendanceGrid(g, ym);
+            return {
+              days: s.sgkDays,
+              weekendDays: s.counts.T,
+              overtimeHours50: 0,
+              overtimeHours100: 0,
+              overtimeHoursHoliday: 0,
+              overtimeHoursNight: 0,
+              missingHours: 0,
+              bonus: 0,
+              mealAllowance: 3000,
+              transportAllowance: 1500,
+              familyAllowance: 0,
+              advanceDeduction: 0,
+              otherDeduction: 0,
+              missingDayReason: '',
+              weekendMode: 'sun',
+              dailyGrid: g,
+            };
+          })(),
+        },
+      }
+    : {};
+
+  return {
+    sgkWorkplace: {
+      naceCode: '69.20',
+      naceTitle: 'Muhasebe, defter tutma ve mali müşavirlik',
+      hazardClass: 'Az Tehlikeli',
+      isManufacturing: false,
+      kvskRate: 2.25,
+      incentive5510Rate: 4,
+      sgkSicilNo: '2 6920 01 01 1045821 016 01 00',
+      sgkUnitName: 'Nilüfer / Bursa SGM',
+    },
+    params: {
+      minWageGross: 26005.50,
+      sgkCeiling: 195041.40,
+      severanceCeiling: 46655.43,
+      stampTaxRate: 0.00759,
+      bracket1Limit: 158000,
+      bracket2Limit: 330000,
+      bracket3Limit: 1200000,
+      bracket4Limit: 4300000,
+      mealDailyExemptGv: 240,
+      mealDailyExemptSgk: 158,
+      disability1: 9900,
+      disability2: 5700,
+      disability3: 2400,
+    },
+    lockedMonths: [],
+    monthlyAttendances: sampleAttendances,
+    leaveRecords: withSamples
+      ? [
+          {
+            id: 'lv-1',
+            employeeId: 'emp-1',
+            startDate: `${ym}-02`,
+            days: 4,
+            type: 'Yıllık İzin',
+            note: 'Yıllık ücretli izin kullanımı',
+          },
+        ]
+      : [],
+    employees: sampleEmployees,
+  };
+};
+
+function calcProgressiveIncomeTax(taxBase, prevCumulative, params) {
+  const b1 = Number(params.bracket1Limit) || 158000;
+  const b2 = Number(params.bracket2Limit) || 330000;
+  const b3 = Number(params.bracket3Limit) || 1200000;
+  const b4 = Number(params.bracket4Limit) || 4300000;
+
+  const brackets = [
+    { limit: b1, rate: 0.15 },
+    { limit: b2, rate: 0.20 },
+    { limit: b3, rate: 0.27 },
+    { limit: b4, rate: 0.35 },
+    { limit: Infinity, rate: 0.40 },
+  ];
+
+  let remaining = Math.max(0, taxBase);
+  let cursor = Math.max(0, prevCumulative);
+  let tax = 0;
+
+  for (const br of brackets) {
+    if (remaining <= 0) break;
+    if (cursor >= br.limit) continue;
+    const room = br.limit - cursor;
+    const taxableHere = Math.min(remaining, room);
+    tax += taxableHere * br.rate;
+    cursor += taxableHere;
+    remaining -= taxableHere;
+  }
+  return tax;
+}
+
+function calcEmployeePayrollFromGross(gross, emp, workplace, params) {
+  const days = Math.min(30, Math.max(0, Number(emp.days ?? 30)));
+  const dayRatio = days / 30;
+  const minWageGross = (Number(params.minWageGross) || 26005.50) * dayRatio;
+  const ceilingGross = (Number(params.sgkCeiling) || 195041.40) * dayRatio;
+  const stampRate = Number(params.stampTaxRate) || 0.00759;
+  const kvskRate = Number(workplace.kvskRate) || 2.25;
+  const incentive5510 = Number(workplace.incentive5510Rate) || (workplace.isManufacturing ? 5 : 4);
+
+  const status = emp.status || 'normal';
+  const isRetired = status === 'emekli' || status === 'emekli_kapici' || emp.lawCode === 'SGDP';
+  const isKapici = status === 'kapici' || status === 'emekli_kapici';
+  const isIntern = status === 'stajyer';
+  const isBoardMember = status === 'huzur_hakki';
+  const isTaxExemptStatus = isKapici || isIntern;
+
+  const proratedBaseGross = gross * dayRatio;
+  const hourlyGross = gross / 225;
+
+  const overtime50Pay = (Number(emp.overtimeHours50) || 0) * hourlyGross * 1.5;
+  const overtime100Pay = (Number(emp.overtimeHours100) || 0) * hourlyGross * 2.0;
+  const overtimeHolidayPay = (Number(emp.overtimeHoursHoliday) || 0) * hourlyGross * 2.0;
+  const overtimeNightPay = (Number(emp.overtimeHoursNight) || 0) * hourlyGross * 1.25;
+  const missingHoursDeduction = (Number(emp.missingHours) || 0) * hourlyGross;
+
+  const overtimePay = overtime50Pay + overtime100Pay + overtimeHolidayPay + overtimeNightPay;
+  const bonusPay = Number(emp.bonus) || 0;
+  const mealPay = Number(emp.mealAllowance) || 0;
+  const transportPay = Number(emp.transportAllowance) || 0;
+  const familyPay = Number(emp.familyAllowance) || 0;
+
+  const workDaysForMeal = Math.min(26, Math.max(0, days - (Number(emp.weekendDays) || 4)));
+  const mealExemptSgk = Math.min(mealPay, workDaysForMeal * (Number(params.mealDailyExemptSgk) || 158));
+  const mealExemptGv = Math.min(mealPay, workDaysForMeal * (Number(params.mealDailyExemptGv) || 240));
+
+  const totalGrossEarnings = Math.max(
+    0,
+    proratedBaseGross - missingHoursDeduction + overtimePay + bonusPay + mealPay + transportPay + familyPay
+  );
+  const sgkSubjectEarnings = Math.max(
+    0,
+    proratedBaseGross - missingHoursDeduction + overtimePay + bonusPay + (mealPay - mealExemptSgk) + transportPay
+  );
+  const sgkBase =
+    days === 0 || isBoardMember
+      ? 0
+      : isIntern
+      ? minWageGross * 0.5
+      : Math.min(ceilingGross, Math.max(minWageGross, sgkSubjectEarnings));
+
+  const lawCode = isRetired ? 'SGDP' : emp.lawCode || (emp.apply5510 ? '05510' : '00000');
+
+  const sgkWorker = isBoardMember || isIntern ? 0 : sgkBase * (isRetired ? 0.075 : 0.14);
+  const unempWorker = isBoardMember || isIntern || isRetired ? 0 : sgkBase * 0.01;
+
+  const disDeg = Number(emp.disabilityDegree) || 0;
+  const disabilityDiscount =
+    disDeg === 1
+      ? Number(params.disability1) || 9900
+      : disDeg === 2
+      ? Number(params.disability2) || 5700
+      : disDeg === 3
+      ? Number(params.disability3) || 2400
+      : 0;
+
+  const rawOss = Math.max(0, Number(emp.privateHealthInsurance) || 0);
+  const ossDiscount = Math.min(rawOss, totalGrossEarnings * 0.15, Number(params.minWageGross) || 26005.50);
+
+  const gvSubjectEarnings = Math.max(0, totalGrossEarnings - mealExemptGv);
+  const incomeTaxBase = isTaxExemptStatus
+    ? 0
+    : Math.max(0, gvSubjectEarnings - sgkWorker - unempWorker - disabilityDiscount - ossDiscount);
+
+  const rawIncomeTax = isTaxExemptStatus
+    ? 0
+    : calcProgressiveIncomeTax(incomeTaxBase, Number(emp.cumulativeTaxBase) || 0, params);
+  const rawStampTax = isTaxExemptStatus ? 0 : gvSubjectEarnings * stampRate;
+
+  const minWageTaxBase = minWageGross * 0.85;
+  const minWageIncomeTaxExempt = minWageTaxBase * 0.15;
+  const minWageStampExempt = minWageGross * stampRate;
+
+  let payableIncomeTax = isTaxExemptStatus ? 0 : Math.max(0, rawIncomeTax - minWageIncomeTaxExempt);
+  let payableStampTax = isTaxExemptStatus ? 0 : Math.max(0, rawStampTax - minWageStampExempt);
+
+  if (lawCode === '04691') {
+    payableIncomeTax = 0;
+    payableStampTax = 0;
+  } else if (lawCode === '05746') {
+    payableIncomeTax = payableIncomeTax * 0.2;
+    payableStampTax = 0;
+  }
+
+  const besAmount = emp.besDeduction && !isIntern && !isBoardMember ? sgkBase * 0.03 : 0;
+
+  const netSalary =
+    totalGrossEarnings -
+    sgkWorker -
+    unempWorker -
+    payableIncomeTax -
+    payableStampTax -
+    besAmount;
+
+  const alimonyDeduction = Math.max(0, Number(emp.alimony) || 0);
+  const advanceDeduction = Math.max(0, Number(emp.advanceDeduction) || 0);
+  const otherDeduction = Math.max(0, Number(emp.otherDeduction) || 0);
+
+  const activeGarnishments = (emp.garnishments || [])
+    .filter((g) => (Number(g.totalDebt) || 0) - (Number(g.paidAmount) || 0) > 0.01)
+    .sort((a, b) => (Number(a.priority) || 1) - (Number(b.priority) || 1));
+
+  let garnishmentDeduction = 0;
+  if (activeGarnishments.length > 0) {
+    const firstG = activeGarnishments[0];
+    const remainingDebt = Math.max(0, (Number(firstG.totalDebt) || 0) - (Number(firstG.paidAmount) || 0));
+    const netAfterAlimony = Math.max(0, netSalary - alimonyDeduction);
+    const calcG =
+      firstG.mode === 'fixed'
+        ? Math.max(0, Number(firstG.fixedAmount) || 0)
+        : netAfterAlimony * ((Number(firstG.ratePct) || 25) / 100);
+    garnishmentDeduction = Math.min(remainingDebt, calcG);
+  }
+
+  const totalSpecialDeductions = alimonyDeduction + advanceDeduction + otherDeduction + garnishmentDeduction;
+  const bankNetSalary = Math.max(0, netSalary - totalSpecialDeductions);
+
+  let sgkEmployer = 0;
+  let unempEmployer = 0;
+  let incentiveDiscount = 0;
+
+  if (isBoardMember) {
+    sgkEmployer = 0;
+    unempEmployer = 0;
+  } else if (isIntern) {
+    sgkEmployer = sgkBase * 0.06;
+    unempEmployer = 0;
+  } else {
+    const baseEmployerPct = isRetired ? 22.5 + kvskRate : 18.5 + kvskRate;
+    let incentivePct = 0;
+    if (!isRetired) {
+      if (lawCode === '05510') incentivePct = incentive5510;
+      else if (lawCode === '06486') incentivePct = incentive5510 + 6;
+      else if (lawCode === '06111' || lawCode === '14857') incentivePct = baseEmployerPct;
+      else if (lawCode === '27103' || lawCode === '17103') incentivePct = baseEmployerPct;
+      else if (lawCode === '05746' || lawCode === '04691') incentivePct = baseEmployerPct * 0.5;
+    }
+    const effectiveEmployerPct = Math.max(0, baseEmployerPct - incentivePct);
+    sgkEmployer = sgkBase * (effectiveEmployerPct / 100);
+    unempEmployer = isRetired ? 0 : sgkBase * 0.02;
+    incentiveDiscount = sgkBase * (incentivePct / 100);
+  }
+
+  const totalSgkPayable = sgkWorker + unempWorker + sgkEmployer + unempEmployer;
+  const totalEmployerCost = totalGrossEarnings + sgkEmployer + unempEmployer;
+  const newCumulativeTaxBase = (Number(emp.cumulativeTaxBase) || 0) + incomeTaxBase;
+
+  return {
+    gross: totalGrossEarnings,
+    baseGross: proratedBaseGross,
+    hourlyGross,
+    overtime50Pay,
+    overtime100Pay,
+    overtimeHolidayPay,
+    overtimeNightPay,
+    missingHoursDeduction,
+    overtimePay,
+    bonusPay,
+    mealPay,
+    transportPay,
+    familyPay,
+    sgkBase,
+    lawCode,
+    sgkWorker,
+    unempWorker,
+    payableIncomeTax,
+    payableStampTax,
+    besAmount,
+    netSalary,
+    alimonyDeduction,
+    advanceDeduction,
+    otherDeduction,
+    garnishmentDeduction,
+    totalSpecialDeductions,
+    bankNetSalary,
+    sgkEmployer,
+    unempEmployer,
+    incentiveDiscount,
+    totalSgkPayable,
+    totalEmployerCost,
+    newCumulativeTaxBase,
+  };
+}
+
+function calculatePayrollSummary(payroll, targetMonth = null) {
+  const workplace = payroll?.sgkWorkplace || createDefaultPayroll(false).sgkWorkplace;
+  const params = payroll?.params || createDefaultPayroll(false).params;
+  const employees = payroll?.employees || [];
+  const monthMap =
+    targetMonth && payroll?.monthlyAttendances && payroll.monthlyAttendances[targetMonth]
+      ? payroll.monthlyAttendances[targetMonth]
+      : null;
+
+  const hasAttendanceForMonth = Boolean(monthMap && Object.keys(monthMap).length > 0);
+  const expectedDaysInMonth = targetMonth ? getMonthDaysCount(targetMonth) : 30;
+
+  const activeList = monthMap
+    ? employees
+        .filter((emp) => Boolean(monthMap[emp.id]))
+        .map((emp) => {
+          const att = monthMap[emp.id];
+          const grid =
+            Array.isArray(att.dailyGrid) && att.dailyGrid.length >= 28
+              ? att.dailyGrid
+              : buildCalendarAttendanceGrid(targetMonth, att.weekendMode || 'sun');
+          const gridStats = summarizeAttendanceGrid(grid, targetMonth);
+          return {
+            ...emp,
+            days: att.days ?? gridStats.sgkDays,
+            weekendDays: att.weekendDays ?? gridStats.counts.T,
+            overtimeHours50: att.overtimeHours50 ?? 0,
+            overtimeHours100: att.overtimeHours100 ?? 0,
+            overtimeHoursHoliday: att.overtimeHoursHoliday ?? 0,
+            overtimeHoursNight: att.overtimeHoursNight ?? 0,
+            missingHours: att.missingHours ?? 0,
+            bonus: att.bonus ?? 0,
+            mealAllowance: att.mealAllowance ?? emp.mealAllowance ?? 0,
+            transportAllowance: att.transportAllowance ?? emp.transportAllowance ?? 0,
+            familyAllowance: att.familyAllowance ?? 0,
+            advanceDeduction: att.advanceDeduction ?? 0,
+            otherDeduction: att.otherDeduction ?? 0,
+            missingDayReason: att.missingDayReason ?? gridStats.suggestedMissingCode,
+            weekendMode: att.weekendMode || 'sun',
+            dailyGrid: grid,
+            gridStats,
+            expectedDaysInMonth,
+            attendanceMonth: targetMonth,
+          };
+        })
+    : targetMonth
+    ? []
+    : employees;
+
+  const rows = activeList.map((emp) => {
+    const targetAmt = Math.max(0, Number(emp.amount) || 0);
+    let computed;
+    if (emp.salaryType === 'net') {
+      let low = targetAmt;
+      let high = Math.max(targetAmt * 2.2, (Number(params.minWageGross) || 26005.50) * 1.5);
+      for (let i = 0; i < 36; i++) {
+        const mid = (low + high) / 2;
+        const test = calcEmployeePayrollFromGross(mid, emp, workplace, params);
+        if (test.netSalary < targetAmt) low = mid;
+        else high = mid;
+      }
+      computed = calcEmployeePayrollFromGross((low + high) / 2, emp, workplace, params);
+    } else {
+      computed = calcEmployeePayrollFromGross(targetAmt, emp, workplace, params);
+    }
+    return { ...emp, ...computed };
+  });
+
+  const totals = rows.reduce(
+    (acc, r) => {
+      acc.gross += r.gross;
+      acc.overtime += r.overtimePay || 0;
+      acc.bes += r.besAmount || 0;
+      acc.net += r.netSalary;
+      acc.bankNet += r.bankNetSalary ?? r.netSalary;
+      acc.garnishment += r.garnishmentDeduction || 0;
+      acc.alimony += r.alimonyDeduction || 0;
+      acc.advance += r.advanceDeduction || 0;
+      acc.incomeTax += r.payableIncomeTax;
+      acc.stampTax += r.payableStampTax;
+      acc.totalSgk += r.totalSgkPayable;
+      acc.incentive += r.incentiveDiscount;
+      acc.employerCost += r.totalEmployerCost;
+      if (r.department === 'uretim') acc.uretimCost += r.totalEmployerCost;
+      else acc.yonetimCost += r.totalEmployerCost;
+      return acc;
+    },
+    {
+      gross: 0,
+      overtime: 0,
+      bes: 0,
+      net: 0,
+      bankNet: 0,
+      garnishment: 0,
+      alimony: 0,
+      advance: 0,
+      incomeTax: 0,
+      stampTax: 0,
+      totalSgk: 0,
+      incentive: 0,
+      employerCost: 0,
+      uretimCost: 0,
+      yonetimCost: 0,
+    }
+  );
+
+  return { workplace, params, rows, totals, hasAttendanceForMonth };
+}
+
+// ============================================================================
 // STOK, ENVANTER YÖNTEMLERİ (FIFO / LIFO / AVG) VE ÜRETİM (BOM) MOTORU
 // ============================================================================
 const createSampleInventory = () => {
   const ym = getCurrentMonthPrefix();
   return {
-    valuationMethod: 'FIFO', // FIFO | LIFO | AVG
+    valuationMethod: 'FIFO',
     items: [
       { id: 'st-1', code: 'HM-001', name: 'Çekirdek Kahve (Hammadde)', category: 'hammadde', accountCode: '150.01', unit: 'kg', salePrice: 0, minStock: 10 },
       { id: 'st-2', code: 'HM-002', name: 'Ambalaj Paketi (250g)', category: 'hammadde', accountCode: '150.01', unit: 'adet', salePrice: 0, minStock: 50 },
@@ -732,7 +1518,7 @@ function buildExportHtmlDocument({
 
   const theadHtml = `<thead><tr>${headers
     .map(
-      (h, idx) =>
+      (h) =>
         `<th class="${h.align === 'right' ? 'num' : ''}">${escapeHtml(
           typeof h === 'string' ? h : h.label
         )}</th>`
@@ -820,20 +1606,6 @@ function buildExportHtmlDocument({
 </html>`;
 }
 
-function printOrSaveAsPdf(payload, isPdf = false, showToast) {
-  if (isPdf) {
-    generateAndDownloadPdf(payload, 'tdhp-rapor', showToast);
-    return;
-  }
-  try {
-    window.print();
-    if (showToast) showToast('Yazdırma penceresi başlatıldı.');
-  } catch (err) {
-    if (showToast) showToast('Yazdırma başlatılamadı, PDF İndir seçeneğini kullanabilirsiniz.', 'error');
-  }
-}
-
-// Saf JavaScript ile Türkçe Karakter Destekli Gerçek Çok Sayfalı A4 PDF Üreticisi
 function base64ToUint8Array(base64) {
   const binary = atob(base64);
   const len = binary.length;
@@ -848,7 +1620,7 @@ function buildPdfBlobFromJpegs(jpegPages, pageW = 595.28, pageH = 841.89) {
   const enc = new TextEncoder();
   const chunks = [];
   let offset = 0;
-  const offsets = [0]; // obj 0
+  const offsets = [0];
 
   const pushStr = (str) => {
     const u8 = enc.encode(str);
@@ -867,8 +1639,6 @@ function buildPdfBlobFromJpegs(jpegPages, pageW = 595.28, pageH = 841.89) {
   pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
 
   const pageCount = jpegPages.length;
-  // Obj 1: Catalog, Obj 2: Pages
-  // Her sayfa i için: Page = 3 + i*3, Image = 4 + i*3, Content = 5 + i*3
   startObj(1);
   pushStr('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
 
@@ -901,7 +1671,7 @@ function buildPdfBlobFromJpegs(jpegPages, pageW = 595.28, pageH = 841.89) {
     startObj(contentObjNum);
     pushStr(`<< /Length ${contentBytes.length} >>\nstream\n`);
     pushBytes(contentBytes);
-    pushStr('endstream\nendobj\n');
+    pushStr('\nendstream\nendobj\n');
   });
 
   const xrefOffset = offset;
@@ -918,7 +1688,7 @@ function buildPdfBlobFromJpegs(jpegPages, pageW = 595.28, pageH = 841.89) {
   return new Blob(chunks, { type: 'application/pdf' });
 }
 
-function generateAndDownloadPdf(payload, fileNameBase = 'tdhp-rapor', showToast) {
+function generateAndDownloadPdf(payload, fileNameBase = 'defterify-rapor', showToast) {
   try {
     const {
       title = 'Rapor',
@@ -937,7 +1707,6 @@ function generateAndDownloadPdf(payload, fileNameBase = 'tdhp-rapor', showToast)
     const bottomLimit = H - 80;
     const printDate = new Date().toLocaleString('tr-TR');
 
-    // Sütun genişliklerini içerik türüne göre dağıt
     const colCount = Math.max(1, headers.length);
     const colWeights = headers.map((h) => {
       const lbl = (typeof h === 'string' ? h : h.label || '').toLowerCase();
@@ -953,7 +1722,6 @@ function generateAndDownloadPdf(payload, fileNameBase = 'tdhp-rapor', showToast)
     let canvas = null;
     let ctx = null;
     let y = M;
-    let pageNum = 0;
 
     const fitText = (c, text, maxW) => {
       const str = String(text ?? '');
@@ -988,7 +1756,6 @@ function generateAndDownloadPdf(payload, fileNameBase = 'tdhp-rapor', showToast)
       if (canvas) {
         pages.push(canvas);
       }
-      pageNum += 1;
       canvas = document.createElement('canvas');
       canvas.width = W;
       canvas.height = H;
@@ -997,7 +1764,6 @@ function generateAndDownloadPdf(payload, fileNameBase = 'tdhp-rapor', showToast)
       ctx.fillRect(0, 0, W, H);
       y = M;
 
-      // Üst başlık
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
       ctx.textAlign = 'left';
@@ -1023,7 +1789,6 @@ function generateAndDownloadPdf(payload, fileNameBase = 'tdhp-rapor', showToast)
       ctx.stroke();
       y += 18;
 
-      // Özet kartları sadece ilk sayfada çiz
       if (isFirst && summaryCards.length > 0) {
         const gap = 14;
         const cardW = (contentW - gap * (summaryCards.length - 1)) / summaryCards.length;
@@ -1114,7 +1879,6 @@ function generateAndDownloadPdf(payload, fileNameBase = 'tdhp-rapor', showToast)
       pages.push(canvas);
     }
 
-    // Her sayfanın altına sayfa numarası ekle ve JPEG'e çevir
     const totalPages = pages.length;
     const jpegPages = pages.map((pgCanvas, idx) => {
       const pCtx = pgCanvas.getContext('2d');
@@ -1148,7 +1912,7 @@ function generateAndDownloadPdf(payload, fileNameBase = 'tdhp-rapor', showToast)
   }
 }
 
-function downloadPrintableHtml(payload, fileNameBase = 'tdhp-rapor', showToast) {
+function downloadPrintableHtml(payload, fileNameBase = 'defterify-rapor', showToast) {
   try {
     const html = buildExportHtmlDocument({ ...payload, isPdfHint: false });
     const blob = new Blob(['\uFEFF' + html], { type: 'text/html;charset=utf-8;' });
@@ -1226,8 +1990,8 @@ function exportTableToExcel(payload, fileNameBase, showToast) {
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
     const safeName = `${fileNameBase}-${new Date().toISOString().split('T')[0]}.xls`;
+    a.href = url;
     a.download = safeName;
     document.body.appendChild(a);
     a.click();
@@ -1243,7 +2007,6 @@ function exportTableToExcel(payload, fileNameBase, showToast) {
 // ANA UYGULAMA BİLEŞENİ
 // ============================================================================
 function TDHPMuhasebeApp() {
-  // --- Çoklu Firma / Şirket Kalıcı State ---
   const [companies, setCompanies] = useState(() => {
     try {
       const savedCompanies = localStorage.getItem(STORAGE_KEYS.COMPANIES);
@@ -1255,10 +2018,12 @@ function TDHPMuhasebeApp() {
             accounts: ensureCoreAccounts(c.accounts),
             vouchers: Array.isArray(c.vouchers) ? c.vouchers : [],
             inventory: c.inventory || createSampleInventory(),
+            payroll: c.payroll || createDefaultPayroll(true),
+            rentConfig: c.rentConfig || createDefaultRentConfig(true),
+            emukellef: c.emukellef || createDefaultEmukellef(c.name),
           }));
         }
       }
-      // Eski tekil kayıtlar varsa varsayılan 1. firmaya otomatik aktar
       const legacyAccountsRaw = localStorage.getItem(STORAGE_KEYS.ACCOUNTS);
       const legacyVouchersRaw = localStorage.getItem(STORAGE_KEYS.VOUCHERS);
       const legacyAccounts = legacyAccountsRaw ? ensureCoreAccounts(JSON.parse(legacyAccountsRaw)) : DEFAULT_ACCOUNTS;
@@ -1271,6 +2036,9 @@ function TDHPMuhasebeApp() {
           accounts: legacyAccounts,
           vouchers: Array.isArray(legacyVouchers) ? legacyVouchers : createSampleVouchers(),
           inventory: createSampleInventory(),
+          payroll: createDefaultPayroll(true),
+          rentConfig: createDefaultRentConfig(true),
+          emukellef: createDefaultEmukellef('Kişisel Defterim'),
         },
       ];
     } catch (e) {
@@ -1282,12 +2050,63 @@ function TDHPMuhasebeApp() {
           accounts: DEFAULT_ACCOUNTS,
           vouchers: createSampleVouchers(),
           inventory: createSampleInventory(),
+          payroll: createDefaultPayroll(true),
+          rentConfig: createDefaultRentConfig(true),
+          emukellef: createDefaultEmukellef('Kişisel Defterim'),
         },
       ];
     }
   });
 
-  // Gece / Karanlık Mod State
+  // İŞKUR & SGK NACE Dinamik Katalogları + Yerel Köprü Adresi
+  const [bridgeUrl, setBridgeUrl] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.BRIDGE_URL) || 'http://localhost:4141';
+    } catch {
+      return 'http://localhost:4141';
+    }
+  });
+
+  const [iskurCatalog, setIskurCatalog] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.ISKUR_CATALOG) || 'null');
+      return Array.isArray(saved) && saved.length > 0
+        ? mergeCatalogItems(ISKUR_PROFESSION_CODES, saved)
+        : ISKUR_PROFESSION_CODES;
+    } catch {
+      return ISKUR_PROFESSION_CODES;
+    }
+  });
+
+  const [naceCatalog, setNaceCatalog] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.NACE_CATALOG) || 'null');
+      return Array.isArray(saved) && saved.length > 0
+        ? mergeCatalogItems(SGK_ISKOLU_LIST, saved)
+        : SGK_ISKOLU_LIST;
+    } catch {
+      return SGK_ISKOLU_LIST;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.BRIDGE_URL, bridgeUrl);
+    } catch {}
+  }, [bridgeUrl]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.ISKUR_CATALOG, JSON.stringify(iskurCatalog));
+    } catch {}
+  }, [iskurCatalog]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.NACE_CATALOG, JSON.stringify(naceCatalog));
+    } catch {}
+  }, [naceCatalog]);
+
   const [darkMode, setDarkMode] = useState(() => {
     try {
       return localStorage.getItem(STORAGE_KEYS.DARK_MODE) === 'true';
@@ -1299,18 +2118,14 @@ function TDHPMuhasebeApp() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.DARK_MODE, String(darkMode));
-    } catch (e) {
-      // yoksay
-    }
+    } catch (e) {}
   }, [darkMode]);
 
   const [activeCompanyId, setActiveCompanyId] = useState(() => {
     try {
       const savedId = localStorage.getItem(STORAGE_KEYS.ACTIVE_COMPANY);
       if (savedId) return savedId;
-    } catch (e) {
-      // yoksay
-    }
+    } catch (e) {}
     return 'comp-default';
   });
 
@@ -1321,6 +2136,7 @@ function TDHPMuhasebeApp() {
   const accounts = activeCompany.accounts;
   const vouchers = activeCompany.vouchers;
   const inventory = activeCompany.inventory || createEmptyInventory();
+  const payroll = activeCompany.payroll || createDefaultPayroll(false);
 
   const setAccounts = (updater) => {
     setCompanies((prev) =>
@@ -1353,28 +2169,43 @@ function TDHPMuhasebeApp() {
     );
   };
 
-  // --- Navigasyon & UI State ---
-  const [activeTab, setActiveTab] = useState('dashboard'); // dashboard | vouchers | entry | reports | settings
-  const [reportSubTab, setReportSubTab] = useState('mizan'); // mizan | muavin | bilanco | gelir | nakit | cari | vade | cek
+  const setPayroll = (updater) => {
+    setCompanies((prev) =>
+      prev.map((c) => {
+        if (c.id !== activeCompany.id) return c;
+        const curr = c.payroll || createDefaultPayroll(false);
+        const nextPay = typeof updater === 'function' ? updater(curr) : updater;
+        return { ...c, payroll: nextPay };
+      })
+    );
+  };
+
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [reportSubTab, setReportSubTab] = useState('mizan');
   const [selectedMuavinCode, setSelectedMuavinCode] = useState('102.01');
   const [editingVoucherId, setEditingVoucherId] = useState(null);
 
-  // İnteraktif İpucu (Ampul + 4 Ateş Böceği) ve Firma Modalı State
   const [hintOpen, setHintOpen] = useState(false);
   const [companyModalOpen, setCompanyModalOpen] = useState(false);
-  // Baskı / Yazdırma Önizleme Modalı State
   const [printPreview, setPrintPreview] = useState(null);
 
-  // Tarih Filtreleri
   const todayStr = new Date().toISOString().split('T')[0];
   const yearStartStr = `${new Date().getFullYear()}-01-01`;
-  const [dateRange, setDateRange] = useState({ start: yearStartStr, end: todayStr });
+  const yearEndStr = `${new Date().getFullYear()}-12-31`;
+  const [dateRange, setDateRange] = useState({ start: yearStartStr, end: yearEndStr });
 
-  // Bildirim (Toast) ve Onay Modalı (alert/confirm yerine)
+  const ensureDateInRange = (targetDate) => {
+    if (!targetDate) return;
+    setDateRange((prev) => {
+      const nextStart = targetDate < prev.start ? targetDate : prev.start;
+      const nextEnd = targetDate > prev.end ? targetDate : prev.end;
+      if (nextStart === prev.start && nextEnd === prev.end) return prev;
+      return { start: nextStart, end: nextEnd };
+    });
+  };
+
   const [toast, setToast] = useState(null);
   const [confirmModal, setConfirmModal] = useState(null);
-
-  // Hesap Planı Modalı (Fiş girişinden hızlı hesap eklemek için)
   const [quickAccountModalOpen, setQuickAccountModalOpen] = useState(false);
 
   const showToast = (message, type = 'success') => {
@@ -1383,28 +2214,107 @@ function TDHPMuhasebeApp() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3200);
+    const timer = setTimeout(() => setToast(null), 3600);
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // LocalStorage senkronizasyonu (Çoklu firma + aktif firma)
+  // İŞKUR & SGK NACE Canlı Çekme & CSV/JSON İçe Aktarım
+  const handleSyncIskurCatalog = async (query = '') => {
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(
+        `${bridgeUrl.replace(/\/$/, '')}/api/catalog/iskur?q=${encodeURIComponent(query || '')}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(t);
+      if (!res.ok) throw new Error('Köprü yanıt vermedi');
+      const data = await res.json();
+      if (Array.isArray(data.items) && data.items.length > 0) {
+        setIskurCatalog((prev) => mergeCatalogItems(prev, data.items));
+        showToast(`İŞKUR kataloğu güncellendi (${data.items.length} meslek kodu, kaynak: ${data.source}).`);
+        return true;
+      }
+      showToast('İŞKUR sorgusunda yeni meslek kodu bulunamadı.', 'error');
+      return false;
+    } catch {
+      showToast(
+        'Yerel köprü (localhost:4141) kapalı. Resmi İŞKUR sayfasından indirip CSV/JSON yükleyebilir veya bridge servisini başlatabilirsiniz.',
+        'error'
+      );
+      return false;
+    }
+  };
+
+  const handleSyncNaceCatalog = async (query = '') => {
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(
+        `${bridgeUrl.replace(/\/$/, '')}/api/catalog/nace?q=${encodeURIComponent(query || '')}`,
+        { signal: controller.signal }
+      );
+      clearTimeout(t);
+      if (!res.ok) throw new Error('Köprü yanıt vermedi');
+      const data = await res.json();
+      if (Array.isArray(data.items) && data.items.length > 0) {
+        setNaceCatalog((prev) => mergeCatalogItems(prev, data.items));
+        showToast(`SGK İşkolu (NACE) kataloğu güncellendi (${data.items.length} kod).`);
+        return true;
+      }
+      showToast('SGK NACE listesinde yeni kayıt bulunamadı.', 'error');
+      return false;
+    } catch {
+      showToast(
+        'Yerel köprü (localhost:4141) kapalı. NACE CSV/JSON dosyası yükleyebilir veya bridge servisini başlatabilirsiniz.',
+        'error'
+      );
+      return false;
+    }
+  };
+
+  const handleImportIskurFile = (file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const parsed = parseIskurCatalogText(e.target.result);
+      if (parsed.length === 0) {
+        showToast('Dosyada geçerli İŞKUR meslek kodu (örn. 4311.01;Muhasebe) bulunamadı.', 'error');
+        return;
+      }
+      setIskurCatalog((prev) => mergeCatalogItems(prev, parsed));
+      showToast(`${parsed.length} İŞKUR meslek kodu kataloğa aktarıldı.`);
+    };
+    reader.readAsText(file, 'utf-8');
+  };
+
+  const handleImportNaceFile = (file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const parsed = parseNaceCatalogText(e.target.result);
+      if (parsed.length === 0) {
+        showToast('Dosyada geçerli NACE işkolu kodu (örn. 69.20;Muhasebe;Az Tehlikeli) bulunamadı.', 'error');
+        return;
+      }
+      setNaceCatalog((prev) => mergeCatalogItems(prev, parsed));
+      showToast(`${parsed.length} SGK NACE işkolu kodu kataloğa aktarıldı.`);
+    };
+    reader.readAsText(file, 'utf-8');
+  };
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.COMPANIES, JSON.stringify(companies));
-    } catch (e) {
-      // Depolama hatası yoksayılır
-    }
+    } catch (e) {}
   }, [companies]);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.ACTIVE_COMPANY, activeCompany.id);
-    } catch (e) {
-      // Depolama hatası yoksayılır
-    }
+    } catch (e) {}
   }, [activeCompany.id]);
 
-  // --- Hesap Haritası ve Sıralı Listeler ---
   const sortedAccounts = useMemo(() => {
     return [...accounts].sort((a, b) => a.code.localeCompare(b.code, 'tr'));
   }, [accounts]);
@@ -1428,7 +2338,7 @@ function TDHPMuhasebeApp() {
   }, [sortedAccounts]);
 
   // ==========================================================================
-  // ÇEKİRDEK MUHASEBE MOTORU (MİZAN, BİLANÇO, GELİR, NAKİT AKIŞ, CARİ, VADE, ÇEK)
+  // ÇEKİRDEK MUHASEBE MOTORU
   // ==========================================================================
   const accountingEngine = useMemo(() => {
     const rangeVouchers = vouchers.filter(
@@ -1454,7 +2364,6 @@ function TDHPMuhasebeApp() {
     const rangeTotals = aggregateByAccount(rangeVouchers);
     const asOfTotals = aggregateByAccount(asOfVouchers);
 
-    // --- MİZAN (Detaylı ve Ana Hesap) ---
     const mizanDetail = Object.keys(rangeTotals)
       .sort((a, b) => a.localeCompare(b, 'tr'))
       .map((code) => {
@@ -1493,7 +2402,6 @@ function TDHPMuhasebeApp() {
         creditBalance: row.credit > row.debit ? row.credit - row.debit : 0,
       }));
 
-    // --- GELİR TABLOSU (Dönem Aralığı) ---
     const calcIncomeStatement = (totalsObj) => {
       const revenues = [];
       const operatingExpenses = [];
@@ -1508,29 +2416,19 @@ function TDHPMuhasebeApp() {
             return;
           } else if (code.startsWith('62') || code.startsWith('63')) {
             const net = debit - credit;
-            if (Math.abs(net) > 0.001) {
-              operatingExpenses.push({ code, name, amount: net });
-            }
+            if (Math.abs(net) > 0.001) operatingExpenses.push({ code, name, amount: net });
           } else if (code.startsWith('66')) {
             const net = debit - credit;
-            if (Math.abs(net) > 0.001) {
-              financeExpenses.push({ code, name, amount: net });
-            }
+            if (Math.abs(net) > 0.001) financeExpenses.push({ code, name, amount: net });
           } else if (code.startsWith('6')) {
             const net = credit - debit;
-            if (Math.abs(net) > 0.001) {
-              revenues.push({ code, name, amount: net });
-            }
+            if (Math.abs(net) > 0.001) revenues.push({ code, name, amount: net });
           } else if (code.startsWith('78')) {
             const net = debit - credit;
-            if (Math.abs(net) > 0.001) {
-              financeExpenses.push({ code, name, amount: net });
-            }
+            if (Math.abs(net) > 0.001) financeExpenses.push({ code, name, amount: net });
           } else if (code.startsWith('7')) {
             const net = debit - credit;
-            if (Math.abs(net) > 0.001) {
-              operatingExpenses.push({ code, name, amount: net });
-            }
+            if (Math.abs(net) > 0.001) operatingExpenses.push({ code, name, amount: net });
           }
         });
 
@@ -1555,7 +2453,6 @@ function TDHPMuhasebeApp() {
     const incomeStatement = calcIncomeStatement(rangeTotals);
     const asOfIncome = calcIncomeStatement(asOfTotals);
 
-    // --- BİLANÇO (Dönem Sonu Kümülatif + Dinamik 590/591) ---
     const groups = { '1': [], '2': [], '3': [], '4': [], '5': [] };
     Object.keys(asOfTotals)
       .sort((a, b) => a.localeCompare(b, 'tr'))
@@ -1573,7 +2470,6 @@ function TDHPMuhasebeApp() {
         }
       });
 
-    // Dinamik Dönem Net Kârı / Zararı (590 / 591) Öz Kaynaklara eklenir
     if (Math.abs(asOfIncome.netProfit) > 0.001) {
       groups['5'].push({
         code: asOfIncome.netProfit >= 0 ? '590' : '591',
@@ -1595,22 +2491,14 @@ function TDHPMuhasebeApp() {
 
     const balanceSheet = {
       groups,
-      totals: {
-        '1': total1,
-        '2': total2,
-        '3': total3,
-        '4': total4,
-        '5': total5,
-      },
+      totals: { '1': total1, '2': total2, '3': total3, '4': total4, '5': total5 },
       totalAssets: total1 + total2,
       totalLiabilitiesAndEquity: total3 + total4 + total5,
       netWorth: total5,
     };
 
-    // --- NAKİT AKIŞ TABLOSU (Doğrudan Yöntem: 100 ve 102 hareketleri) ---
     const isCashAccount = (code) => code.startsWith('100') || code.startsWith('102');
 
-    // Dönem başı nakit (date < dateRange.start)
     let openingCash = 0;
     vouchers
       .filter((v) => v.date < dateRange.start)
@@ -1622,12 +2510,7 @@ function TDHPMuhasebeApp() {
         });
       });
 
-    const cashFlowCats = {
-      operating: {}, // İşletme / Günlük Yaşam
-      investing: {}, // Yatırım (110, 118, 2xx)
-      financing: {}, // Finansman (300, 400, 500)
-    };
-
+    const cashFlowCats = { operating: {}, investing: {}, financing: {} };
     const classifyCounterAccount = (code) => {
       if (code.startsWith('11') || code.startsWith('2')) return 'investing';
       if (code.startsWith('300') || code.startsWith('4') || code.startsWith('5')) return 'financing';
@@ -1640,17 +2523,13 @@ function TDHPMuhasebeApp() {
       const nonCashLines = [];
       (v.lines || []).forEach((l) => {
         const netDC = (Number(l.debit) || 0) - (Number(l.credit) || 0);
-        if (isCashAccount(l.accountCode)) {
-          voucherCashNet += netDC;
-        } else {
-          nonCashLines.push(l);
-        }
+        if (isCashAccount(l.accountCode)) voucherCashNet += netDC;
+        else nonCashLines.push(l);
       });
 
-      if (Math.abs(voucherCashNet) < 0.001) return; // Kasa-Banka arası virman, net nakit etkisi 0
+      if (Math.abs(voucherCashNet) < 0.001) return;
       periodCashChange += voucherCashNet;
 
-      // Karşı bacakların net (Alacak - Borç) toplamı matematiksel olarak voucherCashNet'e eşittir
       nonCashLines.forEach((l) => {
         const impact = (Number(l.credit) || 0) - (Number(l.debit) || 0);
         if (Math.abs(impact) < 0.001) return;
@@ -1681,7 +2560,6 @@ function TDHPMuhasebeApp() {
     const financingTotal = financingList.reduce((s, x) => s + x.amount, 0);
     const closingCash = openingCash + periodCashChange;
 
-    // Bilançodaki 100 + 102 kontrolü
     let balanceSheetCash = 0;
     Object.keys(asOfTotals).forEach((code) => {
       if (isCashAccount(code)) {
@@ -1702,7 +2580,6 @@ function TDHPMuhasebeApp() {
       balanceSheetCash,
     };
 
-    // Özet kartlar için güncel nakit & kart borcu
     let currentCardDebt = 0;
     Object.keys(asOfTotals).forEach((code) => {
       if (code.startsWith('309')) {
@@ -1710,15 +2587,11 @@ function TDHPMuhasebeApp() {
       }
     });
 
-    // --- KDV ÖZETİ (391 Hesaplanan KDV - 191 İndirilecek KDV) ---
     let hesaplananKdv = 0;
     let indirilecekKdv = 0;
     Object.keys(rangeTotals).forEach((code) => {
-      if (code.startsWith('391')) {
-        hesaplananKdv += rangeTotals[code].credit - rangeTotals[code].debit;
-      } else if (code.startsWith('191')) {
-        indirilecekKdv += rangeTotals[code].debit - rangeTotals[code].credit;
-      }
+      if (code.startsWith('391')) hesaplananKdv += rangeTotals[code].credit - rangeTotals[code].debit;
+      else if (code.startsWith('191')) indirilecekKdv += rangeTotals[code].debit - rangeTotals[code].credit;
     });
     const kdvSummary = {
       hesaplananKdv,
@@ -1726,7 +2599,6 @@ function TDHPMuhasebeApp() {
       tahminiOdenecekKdv: hesaplananKdv - indirilecekKdv,
     };
 
-    // --- CARİ HESAPLAR TAKİBİ (120 Alıcılar & 320 Satıcılar) ---
     const alicilar = [];
     const saticilar = [];
     Object.keys(asOfTotals)
@@ -1734,11 +2606,8 @@ function TDHPMuhasebeApp() {
       .forEach((code) => {
         const { debit, credit } = asOfTotals[code];
         const name = accountMap[code]?.name || code;
-        if (code.startsWith('120')) {
-          alicilar.push({ code, name, debit, credit, balance: debit - credit });
-        } else if (code.startsWith('320')) {
-          saticilar.push({ code, name, debit, credit, balance: credit - debit });
-        }
+        if (code.startsWith('120')) alicilar.push({ code, name, debit, credit, balance: debit - credit });
+        else if (code.startsWith('320')) saticilar.push({ code, name, debit, credit, balance: credit - debit });
       });
     const cariSummary = {
       alicilar,
@@ -1747,7 +2616,6 @@ function TDHPMuhasebeApp() {
       totalSaticilar: saticilar.reduce((s, x) => s + x.balance, 0),
     };
 
-    // --- VADE TAKİBİ (1, 2, 3, 4 ile başlayan hesaplarda vade girilmiş satırlar) ---
     const nowDay = new Date(todayStr + 'T00:00:00');
     const dueItems = [];
     const checkItems = [];
@@ -1817,20 +2685,87 @@ function TDHPMuhasebeApp() {
     let portfoyCekTotal = 0;
     let verilenCekTotal = 0;
     Object.keys(asOfTotals).forEach((code) => {
-      if (code.startsWith('101')) {
-        portfoyCekTotal += asOfTotals[code].debit - asOfTotals[code].credit;
-      } else if (code.startsWith('103')) {
-        verilenCekTotal += asOfTotals[code].credit - asOfTotals[code].debit;
-      }
+      if (code.startsWith('101')) portfoyCekTotal += asOfTotals[code].debit - asOfTotals[code].credit;
+      else if (code.startsWith('103')) verilenCekTotal += asOfTotals[code].credit - asOfTotals[code].debit;
     });
 
-    const checkSummary = {
-      items: checkItems,
+    const checkSummary = { items: checkItems, portfoyCekTotal, verilenCekTotal };
+
+    const netCashAfterChecks = balanceSheetCash + portfoyCekTotal - verilenCekTotal;
+    const fullProjectedCash =
+      netCashAfterChecks +
+      cariSummary.totalAlicilar -
+      cariSummary.totalSaticilar -
+      currentCardDebt;
+
+    const forecastRawEvents = [];
+    const seenForecastKeys = new Set();
+
+    dueItems.forEach((d) => {
+      const isOutflow =
+        d.accountCode.startsWith('103') ||
+        (d.group === 'borc_kaynak' && d.side === 'alacak') ||
+        (d.group === 'alacak_varlik' && !d.accountCode.startsWith('103') && d.side === 'alacak');
+      const signedAmount = isOutflow ? -Math.abs(d.amount) : Math.abs(d.amount);
+      seenForecastKeys.add(d.id);
+      forecastRawEvents.push({
+        id: d.id,
+        dueDate: d.dueDate,
+        daysLeft: d.daysLeft,
+        status: d.status,
+        accountCode: d.accountCode,
+        accountName: d.accountName,
+        description: d.description,
+        checkNo: d.checkNo,
+        amount: signedAmount,
+      });
+    });
+
+    checkItems.forEach((c) => {
+      if (seenForecastKeys.has(c.id)) return;
+      const isOutflow =
+        (c.checkType === 'verilen' && c.side === 'alacak') ||
+        (c.checkType === 'alinan' && c.side === 'alacak');
+      const signedAmount = isOutflow ? -Math.abs(c.amount) : Math.abs(c.amount);
+      forecastRawEvents.push({
+        id: c.id,
+        dueDate: c.dueDate || 'Vade Yok',
+        daysLeft: c.daysLeft,
+        status: c.status,
+        accountCode: c.accountCode,
+        accountName: c.accountName,
+        description: c.description,
+        checkNo: c.checkNo !== '-' ? c.checkNo : '',
+        amount: signedAmount,
+      });
+    });
+
+    forecastRawEvents.sort((a, b) => {
+      const da = a.dueDate === 'Vade Yok' ? '9999-12-31' : a.dueDate;
+      const db = b.dueDate === 'Vade Yok' ? '9999-12-31' : b.dueDate;
+      return da.localeCompare(db);
+    });
+
+    let runningForecastCash = balanceSheetCash;
+    const forecastTimeline = forecastRawEvents.map((ev) => {
+      runningForecastCash += ev.amount;
+      return { ...ev, projectedCash: runningForecastCash };
+    });
+
+    const cashFlowForecast = {
+      currentCash: balanceSheetCash,
       portfoyCekTotal,
       verilenCekTotal,
+      totalAlicilar: cariSummary.totalAlicilar,
+      totalSaticilar: cariSummary.totalSaticilar,
+      currentCardDebt,
+      netCashAfterChecks,
+      fullProjectedCash,
+      timeline: forecastTimeline,
     };
 
     const inventoryValuation = calculateInventoryValuation(inventory);
+    const payrollSummary = calculatePayrollSummary(payroll);
 
     return {
       mizanDetail,
@@ -1838,6 +2773,7 @@ function TDHPMuhasebeApp() {
       incomeStatement,
       balanceSheet,
       cashFlow,
+      cashFlowForecast,
       currentCash: balanceSheetCash,
       currentCardDebt,
       kdvSummary,
@@ -1845,10 +2781,320 @@ function TDHPMuhasebeApp() {
       dueItems,
       checkSummary,
       inventoryValuation,
+      payrollSummary,
     };
-  }, [vouchers, dateRange, accountMap, todayStr, inventory]);
+  }, [vouchers, dateRange, accountMap, todayStr, inventory, payroll]);
 
-  // --- Otomatik Fiş Ekleme Yardımcıları (KDV Tahakkuk, Stok/Üretim, Dönem Sonu) ---
+  // --- Bordro Tahakkuk Fişi Kesme ---
+  const buildPayrollVoucherLines = (payrollSummaryObj, yearMonth) => {
+    const { totals, rows, workplace } = payrollSummaryObj;
+    if (rows.length === 0 || totals.employerCost < 0.01) return null;
+
+    const uretimCost = Number(totals.uretimCost.toFixed(2));
+    const yonetimCost = Number(totals.yonetimCost.toFixed(2));
+    const netTotal = Number((totals.net + (totals.bes || 0)).toFixed(2));
+    const gvTotal = Number(totals.incomeTax.toFixed(2));
+    const dvTotal = Number(totals.stampTax.toFixed(2));
+    const sgkTotal = Number(totals.totalSgk.toFixed(2));
+
+    const totalDebit = Number((uretimCost + yonetimCost).toFixed(2));
+    const rawCredit = Number((netTotal + gvTotal + dvTotal + sgkTotal).toFixed(2));
+    const adjustedSgk = Number((sgkTotal + (totalDebit - rawCredit)).toFixed(2));
+
+    const lines = [];
+    if (uretimCost > 0) {
+      lines.push({
+        accountCode: '720.01',
+        description: `${yearMonth} Üretim işçilik ücret ve SGK gideri (NACE: ${workplace.naceCode})`,
+        debit: uretimCost,
+        credit: 0,
+      });
+    }
+    if (yonetimCost > 0) {
+      lines.push({
+        accountCode: '770.08',
+        description: `${yearMonth} Yönetim personel ücret ve SGK gideri (NACE: ${workplace.naceCode})`,
+        debit: yonetimCost,
+        credit: 0,
+      });
+    }
+    if (netTotal > 0) {
+      lines.push({
+        accountCode: '335.01',
+        description: `${yearMonth} Ödenecek net personel ücretleri + BES (${rows.length} kişi)`,
+        debit: 0,
+        credit: netTotal,
+      });
+    }
+    if (gvTotal > 0) {
+      lines.push({
+        accountCode: '360.02',
+        description: `${yearMonth} Muhtasar gelir vergisi kesintisi`,
+        debit: 0,
+        credit: gvTotal,
+      });
+    }
+    if (dvTotal > 0) {
+      lines.push({
+        accountCode: '360.03',
+        description: `${yearMonth} Bordro damga vergisi kesintisi`,
+        debit: 0,
+        credit: dvTotal,
+      });
+    }
+    if (adjustedSgk > 0) {
+      lines.push({
+        accountCode: '361.01',
+        description: `${yearMonth} Ödenecek SGK & İşsizlik primleri (KVSK %${workplace.kvskRate})`,
+        debit: 0,
+        credit: adjustedSgk,
+      });
+    }
+    return lines;
+  };
+
+  const handlePostPayrollVoucher = ({ yearMonth, carryCumulative }) => {
+    const monthSummary = calculatePayrollSummary(payroll, yearMonth);
+    const effectiveSummary = monthSummary.hasAttendanceForMonth
+      ? monthSummary
+      : accountingEngine.payrollSummary;
+    const { rows, workplace } = effectiveSummary;
+    const lines = buildPayrollVoucherLines(effectiveSummary, yearMonth);
+    if (!lines) {
+      showToast(`${yearMonth} dönemi için tahakkuk kesilecek puantaj/personel kaydı bulunmuyor.`, 'error');
+      return;
+    }
+    const [y, m] = yearMonth.split('-').map(Number);
+    const lastDay = new Date(y, m, 0).getDate();
+    const voucherDate = `${yearMonth}-${String(lastDay).padStart(2, '0')}`;
+
+    const created = appendAutoVoucher({
+      date: voucherDate,
+      type: 'Mahsup',
+      description: `${yearMonth} Aylık Personel Bordro Tahakkuku (İşkolu: ${workplace.naceCode})`,
+      lines,
+    });
+
+    if (created) {
+      if (carryCumulative) {
+        setPayroll((prev) => ({
+          ...prev,
+          employees: prev.employees.map((e) => {
+            const match = rows.find((r) => r.id === e.id);
+            return match
+              ? { ...e, cumulativeTaxBase: Number(match.newCumulativeTaxBase.toFixed(2)) }
+              : e;
+          }),
+        }));
+      }
+      showToast(`#${created.voucherNo} Bordro Tahakkuk Fişi (${voucherDate}) oluşturuldu.`);
+    }
+  };
+
+  const handleBatchPostRents = (companyIds, yearMonth) => {
+    if (!companyIds || companyIds.length === 0) {
+      showToast('Lütfen en az bir firma seçin.', 'error');
+      return;
+    }
+
+    const eligibleIds = companies
+      .filter((comp) => {
+        if (!companyIds.includes(comp.id)) return false;
+        const rc = comp.rentConfig || createDefaultRentConfig(false);
+        return (Number(rc.amount) || 0) > 0;
+      })
+      .map((c) => c.id);
+
+    if (eligibleIds.length === 0) {
+      showToast('Seçili firmalarda kira tutarı 0 veya boş. Firma kartındaki "Aylık Kira (₺)" alanına tutar girin.', 'error');
+      return;
+    }
+
+    const [y, m] = yearMonth.split('-').map(Number);
+    const lastDay = new Date(y, m, 0).getDate();
+    const voucherDate = `${yearMonth}-${String(lastDay).padStart(2, '0')}`;
+
+    setCompanies((prev) =>
+      prev.map((comp) => {
+        if (!eligibleIds.includes(comp.id)) return comp;
+        const rc = comp.rentConfig || createDefaultRentConfig(false);
+        const amt = Number(rc.amount) || 0;
+        if (amt <= 0) return comp;
+
+        const lines = [];
+        const creditAcc = rc.paymentMethod || '336.01';
+        const landlord = rc.landlordName ? ` (${rc.landlordName})` : '';
+
+        if (rc.rentType === 'faturali') {
+          const vatRate = (Number(rc.vatRate) || 20) / 100;
+          const base = rc.calcMode === 'brut' ? amt / (1 + vatRate) : amt;
+          const vat = Number((base * vatRate).toFixed(2));
+          const netBase = Number(base.toFixed(2));
+          const total = Number((netBase + vat).toFixed(2));
+          lines.push({ accountCode: '770.02', description: `${yearMonth} İşyeri kira gideri${landlord}`, debit: netBase, credit: 0 });
+          if (vat > 0) lines.push({ accountCode: '191.01', description: `${yearMonth} Kira faturası KDV`, debit: vat, credit: 0 });
+          lines.push({ accountCode: creditAcc, description: `${yearMonth} Kira borcu/ödemesi${landlord}`, debit: 0, credit: total });
+        } else {
+          const stopajRate = (Number(rc.stopajRate) || 20) / 100;
+          const gross = rc.calcMode === 'net' ? amt / (1 - stopajRate) : amt;
+          const grossFixed = Number(gross.toFixed(2));
+          const stopaj = Number((grossFixed * stopajRate).toFixed(2));
+          const netPayable = Number((grossFixed - stopaj).toFixed(2));
+          lines.push({ accountCode: '770.02', description: `${yearMonth} Brüt işyeri kira gideri${landlord}`, debit: grossFixed, credit: 0 });
+          if (stopaj > 0) lines.push({ accountCode: '360.04', description: `${yearMonth} Kira stopajı (%${rc.stopajRate})`, debit: 0, credit: stopaj });
+          lines.push({ accountCode: creditAcc, description: `${yearMonth} Net kira ödemesi/borcu${landlord}`, debit: 0, credit: netPayable });
+        }
+
+        const maxNo = (comp.vouchers || []).reduce((mx, v) => Math.max(mx, v.voucherNo || 0), 0);
+        const newVoucher = {
+          id: `v-rent-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+          voucherNo: maxNo + 1,
+          date: voucherDate,
+          type: 'Mahsup',
+          description: `${yearMonth} Toplu Kira Giderleştirme Fişi${landlord}`,
+          lines: lines.map((l, idx) => ({ id: `rl-${Date.now()}-${idx}`, ...l })),
+        };
+        return {
+          ...comp,
+          accounts: ensureCoreAccounts(comp.accounts),
+          vouchers: [newVoucher, ...(comp.vouchers || [])],
+        };
+      })
+    );
+
+    ensureDateInRange(voucherDate);
+    showToast(`${eligibleIds.length} firmanın ${yearMonth} kira gider fişleri (${voucherDate}) tek tuşla kesildi!`);
+  };
+
+  const handleBatchPostPayrolls = (companyIds, yearMonth, carryCumulative = true) => {
+    if (!companyIds || companyIds.length === 0) {
+      showToast('Lütfen en az bir firma seçin.', 'error');
+      return;
+    }
+
+    const eligibleIds = companies
+      .filter((comp) => {
+        if (!companyIds.includes(comp.id)) return false;
+        const payObj = comp.payroll || createDefaultPayroll(false);
+        const monthSum = calculatePayrollSummary(payObj, yearMonth);
+        const summary = monthSum.hasAttendanceForMonth ? monthSum : calculatePayrollSummary(payObj);
+        return Boolean(buildPayrollVoucherLines(summary, yearMonth));
+      })
+      .map((c) => c.id);
+
+    if (eligibleIds.length === 0) {
+      showToast('Seçili firmalarda personel veya puantaj kaydı bulunamadı.', 'error');
+      return;
+    }
+
+    const [y, m] = yearMonth.split('-').map(Number);
+    const lastDay = new Date(y, m, 0).getDate();
+    const voucherDate = `${yearMonth}-${String(lastDay).padStart(2, '0')}`;
+
+    setCompanies((prev) =>
+      prev.map((comp) => {
+        if (!eligibleIds.includes(comp.id)) return comp;
+        const payObj = comp.payroll || createDefaultPayroll(false);
+        const monthSum = calculatePayrollSummary(payObj, yearMonth);
+        const summary = monthSum.hasAttendanceForMonth ? monthSum : calculatePayrollSummary(payObj);
+        const lines = buildPayrollVoucherLines(summary, yearMonth);
+        if (!lines) return comp;
+
+        const maxNo = (comp.vouchers || []).reduce((mx, v) => Math.max(mx, v.voucherNo || 0), 0);
+        const newVoucher = {
+          id: `v-pay-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+          voucherNo: maxNo + 1,
+          date: voucherDate,
+          type: 'Mahsup',
+          description: `${yearMonth} Toplu Personel Bordro Tahakkuku (${summary.rows.length} kişi)`,
+          lines: lines.map((l, idx) => ({ id: `pl-${Date.now()}-${idx}`, ...l })),
+        };
+
+        const nextPayroll = carryCumulative
+          ? {
+              ...payObj,
+              employees: payObj.employees.map((e) => {
+                const match = summary.rows.find((r) => r.id === e.id);
+                return match
+                  ? { ...e, cumulativeTaxBase: Number(match.newCumulativeTaxBase.toFixed(2)) }
+                  : e;
+              }),
+            }
+          : payObj;
+
+        return {
+          ...comp,
+          accounts: ensureCoreAccounts(comp.accounts),
+          payroll: nextPayroll,
+          vouchers: [newVoucher, ...(comp.vouchers || [])],
+        };
+      })
+    );
+
+    ensureDateInRange(voucherDate);
+    showToast(`${eligibleIds.length} firmanın ${yearMonth} bordro tahakkuk fişleri (${voucherDate}) tek tuşla kesildi!`);
+  };
+
+  const handleExportZirveExcel = (companyIds, yearMonth) => {
+    const targetCompanies = companies.filter((c) => companyIds.includes(c.id));
+    const rows = [];
+    let sumD = 0;
+    let sumC = 0;
+
+    targetCompanies.forEach((comp) => {
+      const compVouchers = (comp.vouchers || []).filter(
+        (v) => !yearMonth || (v.date || '').startsWith(yearMonth)
+      );
+      compVouchers.forEach((v) => {
+        (v.lines || []).forEach((l) => {
+          const d = Number(l.debit) || 0;
+          const c = Number(l.credit) || 0;
+          sumD += d;
+          sumC += c;
+          rows.push([
+            comp.name,
+            comp.emukellef?.vkn || '-',
+            v.date,
+            String(v.voucherNo),
+            v.type || 'Mahsup',
+            l.accountCode,
+            l.description || v.description || '',
+            d > 0 ? formatCurrency(d) : '',
+            c > 0 ? formatCurrency(c) : '',
+          ]);
+        });
+      });
+    });
+
+    if (rows.length === 0) {
+      showToast('Seçili dönem ve firmalarda Zirve aktarımı için fiş bulunamadı.', 'error');
+      return;
+    }
+
+    exportTableToExcel(
+      {
+        title: 'Zirve Muhasebe Toplu Fiş Aktarım Şablonu',
+        companyName: `${targetCompanies.length} Firma`,
+        periodText: yearMonth || 'Tüm Dönemler',
+        headers: [
+          { label: 'Firma Adı' },
+          { label: 'VKN/TCKN' },
+          { label: 'Fiş Tarihi' },
+          { label: 'Fiş No' },
+          { label: 'Fiş Türü' },
+          { label: 'Hesap Kodu' },
+          { label: 'Açıklama' },
+          { label: 'Borç', align: 'right' },
+          { label: 'Alacak', align: 'right' },
+        ],
+        rows,
+        footerRow: ['TOPLAM', '', '', '', '', `${rows.length} Satır`, '', formatCurrency(sumD), formatCurrency(sumC)],
+      },
+      `zirve-fis-aktarim-${yearMonth || 'tumu'}`,
+      showToast
+    );
+  };
+
   const appendAutoVoucher = ({ date, type = 'Mahsup', description, lines }) => {
     const cleanLines = lines.filter((l) => (Number(l.debit) || 0) > 0.001 || (Number(l.credit) || 0) > 0.001);
     if (cleanLines.length < 2) {
@@ -1871,19 +3117,19 @@ function TDHPMuhasebeApp() {
       })),
     };
     setVouchers((prev) => [newVoucher, ...prev]);
+    ensureDateInRange(date);
     return newVoucher;
   };
 
-  // 1) Ay Sonu Otomatik KDV Tahakkuku
   const handleCreateMonthlyKdvVoucher = (yearMonth) => {
     const [y, m] = yearMonth.split('-').map(Number);
     const lastDay = new Date(y, m, 0).getDate();
     const endDate = `${yearMonth}-${String(lastDay).padStart(2, '0')}`;
 
     const upToDate = vouchers.filter((v) => v.date <= endDate);
-    let b391 = 0; // alacak bakiye
-    let b191 = 0; // borç bakiye
-    let b190 = 0; // borç bakiye (devreden)
+    let b391 = 0;
+    let b191 = 0;
+    let b190 = 0;
 
     upToDate.forEach((v) => {
       (v.lines || []).forEach((l) => {
@@ -1936,7 +3182,6 @@ function TDHPMuhasebeApp() {
     }
   };
 
-  // 2) Dönem Sonu 7xx Yansıtma + 6xx Gelir Tablosu -> 690 -> 590/591 Bilanço Virmanı
   const handleCreatePeriodEndTransferVoucher = (closingDate) => {
     const upToDate = vouchers.filter((v) => v.date <= closingDate);
     const totals = {};
@@ -1958,23 +3203,11 @@ function TDHPMuhasebeApp() {
         if (Math.abs(diff) < 0.01) return;
         if (code.startsWith('6') || code.startsWith('7')) {
           if (diff > 0) {
-            // Borç bakiyeli gider/maliyet hesabı -> Alacak yazılarak kapatılır, kârı azaltır
-            lines.push({
-              accountCode: code,
-              description: `${code} dönem sonu virman`,
-              debit: 0,
-              credit: diff,
-            });
+            lines.push({ accountCode: code, description: `${code} dönem sonu virman`, debit: 0, credit: diff });
             netProfit -= diff;
           } else {
-            // Alacak bakiyeli gelir hesabı -> Borç yazılarak kapatılır, kârı artırır
             const absVal = Math.abs(diff);
-            lines.push({
-              accountCode: code,
-              description: `${code} dönem sonu virman`,
-              debit: absVal,
-              credit: 0,
-            });
+            lines.push({ accountCode: code, description: `${code} dönem sonu virman`, debit: absVal, credit: 0 });
             netProfit += absVal;
           }
         }
@@ -2013,7 +3246,6 @@ function TDHPMuhasebeApp() {
     }
   };
 
-  // 3) Resmi Kapanış Fişi (Bilanço Hesaplarını Sıfırlama)
   const handleCreateClosingVoucher = (closingDate) => {
     const upToDate = vouchers.filter((v) => v.date <= closingDate);
     const totals = {};
@@ -2025,7 +3257,6 @@ function TDHPMuhasebeApp() {
       });
     });
 
-    // Önce açık 6xx/7xx var mı kontrol et
     const hasOpenIncomeExp = Object.keys(totals).some(
       (code) => (code.startsWith('6') || code.startsWith('7')) && Math.abs(totals[code].d - totals[code].c) >= 0.01
     );
@@ -2040,11 +3271,8 @@ function TDHPMuhasebeApp() {
       .forEach((code) => {
         const diff = Number((totals[code].d - totals[code].c).toFixed(2));
         if (Math.abs(diff) < 0.01) return;
-        if (diff > 0) {
-          lines.push({ accountCode: code, description: 'Dönem sonu hesap kapanışı', debit: 0, credit: diff });
-        } else {
-          lines.push({ accountCode: code, description: 'Dönem sonu hesap kapanışı', debit: Math.abs(diff), credit: 0 });
-        }
+        if (diff > 0) lines.push({ accountCode: code, description: 'Dönem sonu hesap kapanışı', debit: 0, credit: diff });
+        else lines.push({ accountCode: code, description: 'Dönem sonu hesap kapanışı', debit: Math.abs(diff), credit: 0 });
       });
 
     if (lines.length < 2) {
@@ -2063,7 +3291,6 @@ function TDHPMuhasebeApp() {
     }
   };
 
-  // 4) Kapanış Fişinden Yeni Dönem Açılış Fişi Oluşturma
   const handleCreateOpeningFromClosingVoucher = (openingDate) => {
     const closingVoucher = [...vouchers]
       .sort((a, b) => b.date.localeCompare(a.date) || b.voucherNo - a.voucherNo)
@@ -2074,7 +3301,6 @@ function TDHPMuhasebeApp() {
       return;
     }
 
-    // Kapanış fişindeki borç ve alacakları tam tersine çevir
     const openingLines = closingVoucher.lines.map((l) => ({
       accountCode: l.accountCode,
       description: `Kapanış Fişi #${closingVoucher.voucherNo} devri`,
@@ -2093,7 +3319,6 @@ function TDHPMuhasebeApp() {
     }
   };
 
-  // --- Stok ve Üretim (BOM) İşlem Handler'ları ---
   const handleAddInventoryItem = (newItem) => {
     if (!newItem.code.trim() || !newItem.name.trim()) {
       showToast('Stok kodu ve adı zorunludur.', 'error');
@@ -2103,7 +3328,7 @@ function TDHPMuhasebeApp() {
       id: `st-${Date.now()}`,
       code: newItem.code.trim().toUpperCase(),
       name: newItem.name.trim(),
-      category: newItem.category, // hammadde | ticari | mamul
+      category: newItem.category,
       accountCode:
         newItem.category === 'hammadde'
           ? '150.01'
@@ -2148,7 +3373,6 @@ function TDHPMuhasebeApp() {
     const nextInv = { ...inventory, movements: [...inventory.movements, mov] };
     setInventory(nextInv);
 
-    // İstenirse otomatik TDHP Yevmiye + SMM Fişi oluştur
     if (postVoucher) {
       const rate = (parseFloat(vatRate) || 0) / 100;
       if (type === 'in') {
@@ -2162,7 +3386,6 @@ function TDHPMuhasebeApp() {
         lines.push({ accountCode: '102.01', description: `${item.name} alış ödemesi`, debit: 0, credit: total });
         appendAutoVoucher({ date: mov.date, type: 'Mahsup', description: `Stok Alışı: ${item.name}`, lines });
       } else {
-        // Yeni hareketin hesaplanan SMM maliyetini bul
         const afterCalc = calculateInventoryValuation(nextInv);
         const targetMov = afterCalc.byItem[itemId]?.movements.find((m) => m.id === mov.id);
         const cogsAmount = Number((targetMov?.computedCost || 0).toFixed(2));
@@ -2198,10 +3421,9 @@ function TDHPMuhasebeApp() {
       productId: recipe.productId,
       name: recipe.name.trim() || 'Ürün Reçetesi',
       overheadPerUnit: parseFloat(recipe.overheadPerUnit) || 0,
-      components: recipe.components.map((c) => ({
-        itemId: c.itemId,
-        qtyPerUnit: parseFloat(c.qtyPerUnit) || 0,
-      })).filter((c) => c.qtyPerUnit > 0),
+      components: recipe.components
+        .map((c) => ({ itemId: c.itemId, qtyPerUnit: parseFloat(c.qtyPerUnit) || 0 }))
+        .filter((c) => c.qtyPerUnit > 0),
     };
     setInventory((prev) => ({ ...prev, recipes: [...(prev.recipes || []), created] }));
     showToast('Ürün ağacı (reçete) kaydedildi.');
@@ -2219,7 +3441,6 @@ function TDHPMuhasebeApp() {
     if (!product) return false;
 
     const valMap = accountingEngine.inventoryValuation.byItem;
-    // Hammadde stok yeterlilik kontrolü
     for (const comp of recipe.components) {
       const needed = comp.qtyPerUnit * qty;
       const available = valMap[comp.itemId]?.currentQty || 0;
@@ -2233,7 +3454,6 @@ function TDHPMuhasebeApp() {
       }
     }
 
-    // Önce hammadde çıkışlarını ekleyip tam tüketim maliyetini (FIFO/LIFO/AVG) hesapla
     const outMovs = recipe.components.map((comp, idx) => ({
       id: `mv-prod-out-${Date.now()}-${idx}`,
       itemId: comp.itemId,
@@ -2295,7 +3515,6 @@ function TDHPMuhasebeApp() {
     return true;
   };
 
-  // --- Hesap Ekle / Sil İşlemleri ---
   const handleAddAccount = (newAcc) => {
     const trimmedCode = newAcc.code.trim();
     const trimmedName = newAcc.name.trim();
@@ -2336,7 +3555,6 @@ function TDHPMuhasebeApp() {
     });
   };
 
-  // --- Fiş Kaydet / Sil İşlemleri ---
   const handleSaveVoucher = (voucherData) => {
     if (editingVoucherId) {
       setVouchers((prev) =>
@@ -2354,6 +3572,7 @@ function TDHPMuhasebeApp() {
       setVouchers((prev) => [newVoucher, ...prev]);
       showToast(`Fiş #${newVoucher.voucherNo} kaydedildi.`);
     }
+    ensureDateInRange(voucherData.date);
     setActiveTab('vouchers');
   };
 
@@ -2375,7 +3594,57 @@ function TDHPMuhasebeApp() {
     setActiveTab('reports');
   };
 
-  // --- Yedekleme (JSON Dışa / İçe Aktar) ---
+  const handleImportMizanPaste = ({ rows, voucherDate, voucherType, description }) => {
+    if (!rows || rows.length === 0) {
+      showToast('Aktarılacak geçerli mizan satırı bulunamadı.', 'error');
+      return false;
+    }
+
+    const existingCodes = new Set(accounts.map((a) => a.code));
+    const newAccounts = [];
+    rows.forEach((r) => {
+      if (!existingCodes.has(r.code)) {
+        existingCodes.add(r.code);
+        newAccounts.push({
+          code: r.code,
+          name: r.name || `Hesap ${r.code}`,
+          type: inferAccountType(r.code),
+          isMain: !r.code.includes('.'),
+        });
+      }
+    });
+
+    if (newAccounts.length > 0) {
+      setAccounts((prev) => [...prev, ...newAccounts]);
+    }
+
+    const lines = rows
+      .filter((r) => r.debit > 0.001 || r.credit > 0.001)
+      .map((r) => ({
+        accountCode: r.code,
+        description: `${r.name} (Excel Mizan Aktarımı)`,
+        debit: Number(r.debit.toFixed(2)),
+        credit: Number(r.credit.toFixed(2)),
+      }));
+
+    const created = appendAutoVoucher({
+      date: voucherDate || todayStr,
+      type: voucherType || 'Açılış',
+      description: description || `Excel Mizan Aktarımı (${voucherType || 'Açılış'})`,
+      lines,
+    });
+
+    if (created) {
+      showToast(
+        `#${created.voucherNo} ${voucherType} Fişi oluşturuldu (${lines.length} satır${
+          newAccounts.length > 0 ? `, +${newAccounts.length} yeni hesap` : ''
+        }).`
+      );
+      return true;
+    }
+    return false;
+  };
+
   const handleExportJSON = () => {
     try {
       const payload = {
@@ -2386,12 +3655,13 @@ function TDHPMuhasebeApp() {
         accounts,
         vouchers,
         inventory,
+        payroll,
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `tdhp-muhasebe-yedek-${todayStr}.json`;
+      a.download = `defterify-yedek-${todayStr}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -2419,6 +3689,7 @@ function TDHPMuhasebeApp() {
             setAccounts(ensureCoreAccounts(data.accounts));
             setVouchers(data.vouchers);
             if (data.inventory) setInventory(data.inventory);
+            if (data.payroll) setPayroll(data.payroll);
             showToast('Veriler başarıyla yüklendi.');
             setConfirmModal(null);
           },
@@ -2440,13 +3711,13 @@ function TDHPMuhasebeApp() {
         setAccounts(DEFAULT_ACCOUNTS);
         setVouchers(withSamples ? createSampleVouchers() : []);
         setInventory(withSamples ? createSampleInventory() : createEmptyInventory());
+        setPayroll(createDefaultPayroll(withSamples));
         showToast(withSamples ? 'Örnek veriler yüklendi.' : 'Defter sıfırlandı.');
         setConfirmModal(null);
       },
     });
   };
 
-  // --- Çoklu Firma / Şirket İşlemleri (Ekle, Değiştir, Kaldır) ---
   const handleSwitchCompany = (id) => {
     const target = companies.find((c) => c.id === id);
     if (!target) return;
@@ -2469,6 +3740,9 @@ function TDHPMuhasebeApp() {
       accounts: DEFAULT_ACCOUNTS,
       vouchers: withSamples ? createSampleVouchers() : [],
       inventory: withSamples ? createSampleInventory() : createEmptyInventory(),
+      payroll: createDefaultPayroll(withSamples),
+      rentConfig: createDefaultRentConfig(withSamples),
+      emukellef: createDefaultEmukellef(trimmed),
     };
     setCompanies((prev) => [...prev, newComp]);
     setActiveCompanyId(newComp.id);
@@ -2515,19 +3789,14 @@ function TDHPMuhasebeApp() {
     });
   };
 
-  // Bulunulan sayfaya göre aktif ipucu anahtarı
   const currentHintKey = activeTab === 'reports' ? `reports:${reportSubTab}` : activeTab;
 
-  // ==========================================================================
-  // ANA RENDER (DİKEY MOBİL EKRAN ÇERÇEVESİ)
-  // ==========================================================================
   return (
     <div
       className={`min-h-screen flex justify-center items-start sm:py-4 font-sans antialiased selection:bg-emerald-100 ${
         darkMode ? 'dark-theme bg-slate-950 text-slate-100' : 'bg-slate-200 text-slate-900'
       }`}
     >
-      {/* Ampul, 4 Ateş Böceği ve Gece/Karanlık Mod Özel Stilleri */}
       <style>{`
         @keyframes fireflyOrbit1 {
           0%, 100% { transform: translate(-11px, -11px) scale(0.8); opacity: 0.45; }
@@ -2555,7 +3824,6 @@ function TDHPMuhasebeApp() {
         .firefly-dot-4 { animation: fireflyOrbit4 1.7s ease-in-out infinite 0.6s; }
         .bulb-active-glow { animation: bulbGlowPulse 1.8s ease-in-out infinite; }
 
-        /* Gece / Karanlık Mod Tema Katmanı */
         .dark-theme .app-shell { background-color: #0b1120 !important; border-color: #1e293b !important; }
         .dark-theme .bg-white { background-color: #111827 !important; }
         .dark-theme .bg-white\\/95 { background-color: rgba(15, 23, 42, 0.96) !important; }
@@ -2571,7 +3839,6 @@ function TDHPMuhasebeApp() {
         .dark-theme input, .dark-theme select, .dark-theme textarea { color: #f8fafc !important; }
         .dark-theme option { background-color: #0f172a; color: #f8fafc; }
 
-        /* Doğrudan Pencere İçi A4 Yazdırma Kuralı */
         @media print {
           body * { visibility: hidden !important; }
           #tdhp-print-sheet, #tdhp-print-sheet * { visibility: visible !important; }
@@ -2595,9 +3862,7 @@ function TDHPMuhasebeApp() {
         }
       `}</style>
 
-      {/* Mobil Dikey Ekran Konteyneri */}
       <div className="app-shell w-full max-w-md h-[100dvh] sm:h-[820px] sm:max-h-[92vh] bg-slate-50 sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-slate-300/80 flex flex-col relative overflow-hidden">
-        {/* Üst Başlık (Header) */}
         <header className="bg-slate-900 text-white px-4 pt-3.5 pb-3 flex items-center justify-between shrink-0 z-20 shadow-sm">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
@@ -2620,7 +3885,6 @@ function TDHPMuhasebeApp() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* İnteraktif Ampul + 4 Ateş Böceği İpucu Tuşu */}
             <button
               onClick={() => setHintOpen((prev) => !prev)}
               className={`relative w-8 h-8 rounded-xl flex items-center justify-center transition active:scale-95 border ${
@@ -2656,15 +3920,19 @@ function TDHPMuhasebeApp() {
           </div>
         </header>
 
-        {/* Ana İçerik Alanı (Kaydırılabilir) */}
         <main className="flex-1 overflow-y-auto pb-24">
           {activeTab === 'dashboard' && (
             <DashboardView
               engine={accountingEngine}
               vouchers={vouchers}
+              companies={companies}
               dateRange={dateRange}
               onNavigate={setActiveTab}
               onOpenReport={(sub) => {
+                if (sub === 'bordro') {
+                  setActiveTab('bordro');
+                  return;
+                }
                 setReportSubTab(sub);
                 setActiveTab('reports');
               }}
@@ -2680,27 +3948,25 @@ function TDHPMuhasebeApp() {
               vouchers={vouchers}
               accountMap={accountMap}
               companyName={activeCompany.name}
-              showToast={showToast}
-              onOpenPrintPreview={(payload, fileKey) => setPrintPreview({ payload, fileKey })}
               onEdit={(v) => {
                 setEditingVoucherId(v.id);
                 setActiveTab('entry');
               }}
               onDelete={handleDeleteVoucher}
-              onNew={() => {
+              onOpenMuavin={handleOpenMuavin}
+              onNewVoucher={() => {
                 setEditingVoucherId(null);
                 setActiveTab('entry');
               }}
-              onOpenMuavin={handleOpenMuavin}
+              onOpenPrintPreview={(payload, fileKey) => setPrintPreview({ payload, fileKey })}
+              showToast={showToast}
             />
           )}
 
           {activeTab === 'entry' && (
             <VoucherEntryView
-              accounts={sortedAccounts}
-              postableAccounts={postableAccounts}
-              accountMap={accountMap}
-              initialVoucher={
+              accounts={postableAccounts}
+              editingVoucher={
                 editingVoucherId ? vouchers.find((v) => v.id === editingVoucherId) : null
               }
               onSave={handleSaveVoucher}
@@ -2709,6 +3975,42 @@ function TDHPMuhasebeApp() {
                 setActiveTab('vouchers');
               }}
               onOpenQuickAccount={() => setQuickAccountModalOpen(true)}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'bordro' && (
+            <StandalonePayrollModule
+              companyName={activeCompany.name}
+              payroll={payroll}
+              setPayroll={setPayroll}
+              payrollSummary={accountingEngine.payrollSummary}
+              iskurCatalog={iskurCatalog}
+              naceCatalog={naceCatalog}
+              onSyncIskur={handleSyncIskurCatalog}
+              onSyncNace={handleSyncNaceCatalog}
+              onImportIskurFile={handleImportIskurFile}
+              onImportNaceFile={handleImportNaceFile}
+              onPostPayrollVoucher={handlePostPayrollVoucher}
+              onAppendAutoVoucher={appendAutoVoucher}
+              onOpenPrintPreview={(payload, fileKey) => setPrintPreview({ payload, fileKey })}
+              onBack={() => setActiveTab('dashboard')}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'emukellef' && (
+            <EmukellefAndBatchModule
+              companies={companies}
+              setCompanies={setCompanies}
+              activeCompanyId={activeCompany.id}
+              bridgeUrl={bridgeUrl}
+              setBridgeUrl={setBridgeUrl}
+              onSwitchCompany={handleSwitchCompany}
+              onBatchPostRents={handleBatchPostRents}
+              onBatchPostPayrolls={handleBatchPostPayrolls}
+              onExportZirveExcel={handleExportZirveExcel}
+              onBack={() => setActiveTab('dashboard')}
               showToast={showToast}
             />
           )}
@@ -2735,10 +4037,17 @@ function TDHPMuhasebeApp() {
               onStockTransaction={handleStockTransaction}
               onAddRecipe={handleAddRecipe}
               onExecuteProduction={handleExecuteProduction}
+              payroll={payroll}
+              setPayroll={setPayroll}
+              naceCatalog={naceCatalog}
+              onSyncNace={handleSyncNaceCatalog}
+              onImportNaceFile={handleImportNaceFile}
+              onPostPayrollVoucher={handlePostPayrollVoucher}
               onCreateMonthlyKdvVoucher={handleCreateMonthlyKdvVoucher}
               onCreatePeriodEndTransferVoucher={handleCreatePeriodEndTransferVoucher}
               onCreateClosingVoucher={handleCreateClosingVoucher}
               onCreateOpeningFromClosingVoucher={handleCreateOpeningFromClosingVoucher}
+              onImportMizanPaste={handleImportMizanPaste}
               darkMode={darkMode}
             />
           )}
@@ -2763,7 +4072,6 @@ function TDHPMuhasebeApp() {
           )}
         </main>
 
-        {/* Alt Navigasyon Barı (Mobil Sayfa Altına Sabitlenmiş Tab Bar) */}
         <nav className="fixed sm:absolute bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around z-30 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
           <NavButton
             icon={Home}
@@ -2805,7 +4113,6 @@ function TDHPMuhasebeApp() {
           />
         </nav>
 
-        {/* Hızlı Hesap Ekleme Modalı */}
         {quickAccountModalOpen && (
           <QuickAccountModal
             onClose={() => setQuickAccountModalOpen(false)}
@@ -2816,7 +4123,6 @@ function TDHPMuhasebeApp() {
           />
         )}
 
-        {/* İnteraktif İpucu & Muhasebe Rehberi Modalı (Ampul + 4 Ateş Böceği) */}
         {hintOpen && (
           <InteractiveHintModal
             hintKey={currentHintKey}
@@ -2824,7 +4130,6 @@ function TDHPMuhasebeApp() {
           />
         )}
 
-        {/* Çoklu Firma / Şirket Yönetimi Modalı */}
         {companyModalOpen && (
           <CompanyManagerModal
             companies={companies}
@@ -2840,7 +4145,6 @@ function TDHPMuhasebeApp() {
           />
         )}
 
-        {/* A4 Yazdırma / Baskı Önizleme Modalı */}
         {printPreview && (
           <PrintPreviewModal
             payload={printPreview.payload}
@@ -2850,7 +4154,6 @@ function TDHPMuhasebeApp() {
           />
         )}
 
-        {/* Onay Modalı */}
         {confirmModal && (
           <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl w-full max-w-xs p-5 shadow-xl border border-slate-100">
@@ -2876,7 +4179,6 @@ function TDHPMuhasebeApp() {
           </div>
         )}
 
-        {/* Toast Bildirimi */}
         {toast && (
           <div className="absolute top-16 left-4 right-4 z-50 flex justify-center pointer-events-none">
             <div
@@ -2925,245 +4227,324 @@ function NavButton({ icon: Icon, label, active, onClick }) {
 // ============================================================================
 // 1. ÖZET (DASHBOARD) EKRANI
 // ============================================================================
-function DashboardView({ engine, vouchers, onOpenReport, onNewVoucher, onNavigate }) {
-  const { balanceSheet, incomeStatement, currentCash, currentCardDebt, kdvSummary, dueItems } = engine;
-  const urgentDueCount = dueItems.filter((d) => d.status === 'gecikmis' || d.status === 'bugun' || d.status === 'yaklasan').length;
-  const recentVouchers = [...vouchers]
-    .sort((a, b) => b.date.localeCompare(a.date) || b.voucherNo - a.voucherNo)
-    .slice(0, 4);
+function DashboardView({
+  engine,
+  vouchers,
+  companies,
+  dateRange,
+  onNavigate,
+  onOpenReport,
+  onNewVoucher,
+}) {
+  const { balanceSheet, incomeStatement, currentCash, currentCardDebt, kdvSummary } = engine;
+  const [openModuleId, setOpenModuleId] = useState(null);
+
+  const recentVouchers = useMemo(() => {
+    return [...vouchers]
+      .sort((a, b) => b.date.localeCompare(a.date) || (b.voucherNo || 0) - (a.voucherNo || 0))
+      .slice(0, 4);
+  }, [vouchers]);
+
+  const kdvPayable = kdvSummary.tahminiOdenecekKdv;
+
+  const moduleGroups = [
+    {
+      id: 'muhasebe',
+      title: 'Muhasebe',
+      sub: 'Yevmiye, Mizan, Dönem Sonu',
+      icon: Scale,
+      color: 'bg-indigo-50 text-indigo-600',
+      items: [
+        { label: 'Yevmiye Defteri', sub: 'Tüm fiş kayıtları', icon: BookOpen, action: () => onNavigate('vouchers') },
+        { label: 'Mizan Raporu', sub: 'Ana & muavin denge', icon: Scale, action: () => onOpenReport('mizan') },
+        { label: 'Muavin Defter', sub: 'Hesap bazlı ekstre', icon: FileText, action: () => onOpenReport('muavin') },
+        { label: 'Dönem Sonu', sub: 'KDV, virman & kapanış', icon: Lock, action: () => onOpenReport('donem') },
+      ],
+    },
+    {
+      id: 'finans',
+      title: 'Finans',
+      sub: 'Nakit, Cari, Vade, Çek',
+      icon: Wallet,
+      color: 'bg-purple-50 text-purple-600',
+      items: [
+        { label: 'Nakit Akış & Forecast', sub: 'Gerçekleşen & projeksiyon', icon: Wallet, action: () => onOpenReport('nakit') },
+        { label: 'Cari Hesaplar', sub: '120 Alıcı & 320 Satıcı', icon: Users, action: () => onOpenReport('cari') },
+        { label: 'Vade Takibi', sub: '1-2-3-4 vade listesi', icon: Clock, action: () => onOpenReport('vade') },
+        { label: 'Çek Takibi', sub: '101 Alınan & 103 Verilen', icon: FileCheck, action: () => onOpenReport('cek') },
+      ],
+    },
+    {
+      id: 'bordro',
+      title: 'Bordro & SGK',
+      sub: 'Puantaj, Sicil, İcra, Kıdem',
+      icon: Briefcase,
+      color: 'bg-blue-50 text-blue-600',
+      directAction: () => onOpenReport('bordro'),
+    },
+    {
+      id: 'uretim',
+      title: 'Üretim & Stok',
+      sub: 'FIFO/LIFO, SMM & Reçete',
+      icon: Factory,
+      color: 'bg-lime-50 text-lime-700',
+      directAction: () => onOpenReport('stok'),
+    },
+    {
+      id: 'raporlar',
+      title: 'Raporlar & Analiz',
+      sub: 'Bilanço, Gelir, Grafik, Oran',
+      icon: Activity,
+      color: 'bg-pink-50 text-pink-600',
+      items: [
+        { label: 'Bilanço Tablosu', sub: 'Aktif / Pasif dengesi', icon: Layers, action: () => onOpenReport('bilanco') },
+        { label: 'Gelir Tablosu', sub: 'Kâr / Zarar & tasarruf', icon: TrendingUp, action: () => onOpenReport('gelir') },
+        { label: 'Grafik Raporlar', sub: 'Pasta & çubuk analiz', icon: PieChartIcon, action: () => onOpenReport('grafik') },
+        { label: 'Mali Analiz', sub: 'Oranlar & tavsiyeler', icon: Activity, action: () => onOpenReport('analiz') },
+      ],
+    },
+    {
+      id: 'emukellef',
+      title: 'e-Mükellef',
+      sub: `${companies.length} firma • Kira, Zirve, GİB`,
+      icon: Zap,
+      color: 'bg-emerald-50 text-emerald-600',
+      directAction: () => onNavigate('emukellef'),
+    },
+  ];
+
+  const activeGroup = moduleGroups.find((g) => g.id === openModuleId && g.items);
 
   return (
     <div className="p-4 space-y-4">
-      {/* Net Varlık (Öz Kaynak) Ana Kartı */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-4 shadow-md relative overflow-hidden">
-        <div className="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-emerald-500/10 blur-xl" />
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-slate-300 font-medium">Net Varlık (Öz Kaynaklar)</span>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/20">
-            Bilanço Denk
+      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-3xl p-4 shadow-lg space-y-3">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Net Varlık (Öz Kaynaklar)
+            </p>
+            <p className="text-2xl font-extrabold tracking-tight tabular-nums mt-0.5">
+              ₺{formatCurrency(balanceSheet.netWorth)}
+            </p>
+          </div>
+          <span className="text-[10px] font-semibold px-2 py-1 rounded-lg bg-white/10 text-emerald-300">
+            {dateRange.start.slice(0, 4)} Dönemi
           </span>
         </div>
-        <div className="text-2xl font-extrabold tracking-tight mt-1 tabular-nums">
-          ₺{formatCurrency(balanceSheet.netWorth)}
-        </div>
-        <div className="grid grid-cols-2 gap-2.5 mt-4 pt-3 border-t border-white/10">
-          <div>
-            <p className="text-[11px] text-slate-400">Nakit & Banka (100+102)</p>
-            <p className="text-sm font-bold text-emerald-400 tabular-nums mt-0.5">
+
+        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10">
+          <div className="bg-white/5 rounded-xl p-2">
+            <p className="text-[9px] text-slate-400">Nakit (100+102)</p>
+            <p className="text-xs font-bold text-emerald-400 tabular-nums mt-0.5">
               ₺{formatCurrency(currentCash)}
             </p>
           </div>
-          <div>
-            <p className="text-[11px] text-slate-400">Kredi Kartı Borcu (309)</p>
-            <p className="text-sm font-bold text-rose-400 tabular-nums mt-0.5">
+          <div className="bg-white/5 rounded-xl p-2">
+            <p className="text-[9px] text-slate-400">Kart Borcu (309)</p>
+            <p className="text-xs font-bold text-rose-400 tabular-nums mt-0.5">
               ₺{formatCurrency(currentCardDebt)}
+            </p>
+          </div>
+          <div className="bg-white/5 rounded-xl p-2">
+            <p className="text-[9px] text-slate-400">Net Kâr / Tasarruf</p>
+            <p
+              className={`text-xs font-bold tabular-nums mt-0.5 ${
+                incomeStatement.netProfit >= 0 ? 'text-amber-300' : 'text-rose-400'
+              }`}
+            >
+              ₺{formatCurrency(incomeStatement.netProfit)}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Gelir / Gider / Net Tasarruf Özeti */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
-          <div className="flex items-center gap-1 text-emerald-600 text-[11px] font-semibold">
-            <ArrowDownLeft className="w-3.5 h-3.5" />
-            <span>Gelir</span>
-          </div>
-          <p className="text-xs font-bold text-slate-900 mt-1 tabular-nums truncate">
-            ₺{formatCurrency(incomeStatement.totalRevenue)}
-          </p>
-        </div>
-        <div className="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
-          <div className="flex items-center gap-1 text-rose-600 text-[11px] font-semibold">
-            <ArrowUpRight className="w-3.5 h-3.5" />
-            <span>Gider</span>
-          </div>
-          <p className="text-xs font-bold text-slate-900 mt-1 tabular-nums truncate">
-            ₺{formatCurrency(incomeStatement.totalOperatingExp + incomeStatement.totalFinanceExp)}
-          </p>
-        </div>
-        <div className="bg-white rounded-xl p-3 border border-slate-200/80 shadow-sm">
-          <div className="flex items-center gap-1 text-indigo-600 text-[11px] font-semibold">
-            <TrendingUp className="w-3.5 h-3.5" />
-            <span>Net Kâr</span>
-          </div>
-          <p
-            className={`text-xs font-bold mt-1 tabular-nums truncate ${
-              incomeStatement.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'
-            }`}
-          >
-            ₺{formatCurrency(incomeStatement.netProfit)}
-          </p>
-        </div>
-      </div>
-
-      {/* Tahmini Ödenecek KDV Kartı (391 - 191) */}
-      <div
-        onClick={() => onOpenReport('mizan')}
-        className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-sm cursor-pointer hover:border-emerald-400 transition space-y-2.5"
-      >
+      <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
               <Percent className="w-4 h-4" />
             </div>
             <div>
               <p className="text-xs font-bold text-slate-900">Tahmini Ödenecek KDV</p>
-              <p className="text-[10px] text-slate-500">391 Hesaplanan - 191 İndirilecek</p>
+              <p className="text-[10px] text-slate-500">391 Hesaplanan − 191 İndirilecek</p>
             </div>
           </div>
           <div className="text-right">
             <p
               className={`text-sm font-extrabold tabular-nums ${
-                kdvSummary.tahminiOdenecekKdv > 0
-                  ? 'text-rose-600'
-                  : kdvSummary.tahminiOdenecekKdv < 0
-                  ? 'text-emerald-600'
-                  : 'text-slate-700'
+                kdvPayable > 0 ? 'text-rose-600' : 'text-emerald-600'
               }`}
             >
-              ₺{formatCurrency(Math.abs(kdvSummary.tahminiOdenecekKdv))}
+              ₺{formatCurrency(Math.abs(kdvPayable))}
             </p>
-            <span
-              className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
-                kdvSummary.tahminiOdenecekKdv > 0
-                  ? 'bg-rose-50 text-rose-700'
-                  : kdvSummary.tahminiOdenecekKdv < 0
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-slate-100 text-slate-500'
-              }`}
-            >
-              {kdvSummary.tahminiOdenecekKdv > 0
-                ? 'Ödenecek KDV'
-                : kdvSummary.tahminiOdenecekKdv < 0
-                ? 'Devreden KDV (190)'
-                : 'KDV Dengede'}
-            </span>
+            <p className="text-[9px] font-bold text-slate-400">
+              {kdvPayable > 0 ? 'Ödenecek (360)' : 'Devreden (190)'}
+            </p>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
-          <div className="flex justify-between">
-            <span className="text-slate-400">391 Hesaplanan:</span>
-            <span className="font-bold text-slate-800 tabular-nums">
-              ₺{formatCurrency(kdvSummary.hesaplananKdv)}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-slate-400">191 İndirilecek:</span>
-            <span className="font-bold text-slate-800 tabular-nums">
-              ₺{formatCurrency(kdvSummary.indirilecekKdv)}
-            </span>
-          </div>
+        <div className="grid grid-cols-2 gap-2 text-[10px] bg-slate-50 px-2.5 py-1.5 rounded-xl">
+          <span className="text-slate-500">
+            391 Hesaplanan: <strong className="text-slate-800">₺{formatCurrency(kdvSummary.hesaplananKdv)}</strong>
+          </span>
+          <span className="text-slate-500 text-right">
+            191 İndirilecek: <strong className="text-slate-800">₺{formatCurrency(kdvSummary.indirilecekKdv)}</strong>
+          </span>
         </div>
       </div>
 
-      {/* Hızlı Mali Tablo Kısayolları */}
-      <div>
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-          Mali Tablolar & Raporlar
-        </h2>
+      <div className="space-y-2.5">
         <div className="grid grid-cols-2 gap-2.5">
-          {[
-            { id: 'mizan', title: 'Mizan', desc: 'Borç / Alacak dengesi', icon: Scale, color: 'text-indigo-600 bg-indigo-50' },
-            { id: 'muavin', title: 'Muavin Defter', desc: 'Hesap hareket ekstresi', icon: FileText, color: 'text-sky-600 bg-sky-50' },
-            { id: 'bilanco', title: 'Bilanço', desc: 'Aktif / Pasif tablosu', icon: FolderTree, color: 'text-emerald-600 bg-emerald-50' },
-            { id: 'gelir', title: 'Gelir Tablosu', desc: '6xx & 7xx yansıtmalı', icon: TrendingUp, color: 'text-amber-600 bg-amber-50' },
-            { id: 'nakit', title: 'Nakit Akış', desc: 'İşletme, yatırım, finans', icon: Wallet, color: 'text-purple-600 bg-purple-50' },
-            { id: 'cari', title: 'Cari Hesaplar', desc: '120 Alıcı & 320 Satıcı', icon: Users, color: 'text-teal-600 bg-teal-50' },
-            {
-              id: 'vade',
-              title: 'Vade Takibi',
-              desc: urgentDueCount > 0 ? `${urgentDueCount} yaklaşan / geciken` : '1-2-3-4 vade listesi',
-              icon: Clock,
-              color: urgentDueCount > 0 ? 'text-rose-600 bg-rose-50' : 'text-orange-600 bg-orange-50',
-            },
-            { id: 'cek', title: 'Çek Takibi', desc: '101 Alınan & 103 Verilen', icon: FileCheck, color: 'text-cyan-600 bg-cyan-50' },
-            { id: 'grafik', title: 'Grafik Rapor', desc: 'Pasta & çubuk analiz', icon: PieChartIcon, color: 'text-pink-600 bg-pink-50' },
-            { id: 'analiz', title: 'Mali Analiz', desc: 'Oranlar & tavsiyeler', icon: Activity, color: 'text-violet-600 bg-violet-50' },
-            { id: 'stok', title: 'Stok & Üretim', desc: 'FIFO/LIFO, SMM & BOM', icon: Package, color: 'text-lime-700 bg-lime-50' },
-            { id: 'donem', title: 'Dönem Sonu', desc: 'KDV, virman & kapanış', icon: Lock, color: 'text-slate-700 bg-slate-100' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => onOpenReport(item.id)}
-              className="bg-white p-3 rounded-xl border border-slate-200/80 flex items-center gap-2.5 text-left hover:border-emerald-400 active:scale-[0.98] transition shadow-sm"
-            >
-              <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${item.color}`}>
-                <item.icon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-800 truncate">{item.title}</p>
-                <p className="text-[10px] text-slate-500 truncate">{item.desc}</p>
-              </div>
-            </button>
-          ))}
-          <button
-            onClick={onNewVoucher}
-            className="bg-emerald-50 p-3 rounded-xl border border-emerald-200 flex items-center gap-2.5 text-left hover:bg-emerald-100/70 active:scale-[0.98] transition"
-          >
-            <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-              <PlusCircle className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-emerald-950 truncate">Yeni Fiş Gir</p>
-              <p className="text-[10px] text-emerald-700 truncate">Hızlı yevmiye kaydı</p>
-            </div>
-          </button>
+          {moduleGroups.map((mod) => {
+            const Icon = mod.icon;
+            const isOpen = openModuleId === mod.id;
+            const hasSub = Boolean(mod.items);
+            return (
+              <button
+                key={mod.id}
+                onClick={() => {
+                  if (mod.directAction) {
+                    mod.directAction();
+                  } else {
+                    setOpenModuleId(isOpen ? null : mod.id);
+                  }
+                }}
+                className={`rounded-2xl p-3 border shadow-sm flex items-center gap-2.5 text-left active:scale-[0.98] transition ${
+                  isOpen
+                    ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-emerald-400/40'
+                    : 'bg-white border-slate-200/80 hover:border-emerald-300'
+                }`}
+              >
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    isOpen ? 'bg-white/15 text-emerald-300' : mod.color
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <p className={`text-xs font-bold truncate ${isOpen ? 'text-white' : 'text-slate-900'}`}>
+                      {mod.title}
+                    </p>
+                    {hasSub ? (
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                          isOpen ? 'rotate-180 text-emerald-300' : 'text-slate-400'
+                        }`}
+                      />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                    )}
+                  </div>
+                  <p className={`text-[10px] truncate ${isOpen ? 'text-slate-300' : 'text-slate-500'}`}>
+                    {mod.sub}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
+
+        {activeGroup && (
+          <div className="bg-white rounded-2xl p-3 border border-emerald-200 shadow-sm space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
+                {activeGroup.title} Alt Menüsü
+              </span>
+              <button
+                onClick={() => setOpenModuleId(null)}
+                className="text-slate-400 hover:text-slate-700 p-0.5"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {activeGroup.items.map((sub) => {
+                const SubIcon = sub.icon;
+                return (
+                  <button
+                    key={sub.label}
+                    onClick={sub.action}
+                    className="p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200/70 hover:border-emerald-300 flex items-center gap-2 text-left active:scale-[0.98] transition"
+                  >
+                    <SubIcon className="w-4 h-4 text-slate-600 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-slate-900 truncate">{sub.label}</p>
+                      <p className="text-[9px] text-slate-500 truncate">{sub.sub}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <button
+          onClick={onNewVoucher}
+          className="w-full bg-emerald-50 border border-emerald-200 rounded-2xl p-3 flex items-center gap-3 text-left hover:bg-emerald-100/70 active:scale-[0.99] transition"
+        >
+          <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <PlusCircle className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-emerald-950">Yeni Fiş Gir</p>
+            <p className="text-[10px] text-emerald-700">Hızlı yevmiye kaydı, vade ve çek girişi</p>
+          </div>
+        </button>
       </div>
 
-      {/* Son Yevmiye Fişleri */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Son Yevmiye Kayıtları
           </h2>
           <button
             onClick={() => onNavigate('vouchers')}
-            className="text-xs font-semibold text-emerald-600 hover:underline"
+            className="text-xs font-bold text-emerald-600 hover:text-emerald-700"
           >
             Tümünü Gör
           </button>
         </div>
-        <div className="space-y-2">
-          {recentVouchers.length === 0 ? (
-            <div className="bg-white rounded-xl p-6 text-center border border-dashed border-slate-300 text-xs text-slate-500">
-              Henüz yevmiye fişi bulunmuyor.
-            </div>
-          ) : (
-            recentVouchers.map((v) => {
-              const total = v.lines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
+
+        {recentVouchers.length === 0 ? (
+          <div className="bg-white rounded-2xl p-5 text-center text-xs text-slate-400 border border-dashed border-slate-300">
+            Henüz yevmiye fişi girilmedi.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {recentVouchers.map((v) => {
+              const total = (v.lines || []).reduce((s, l) => s + (Number(l.debit) || 0), 0);
               return (
                 <div
                   key={v.id}
                   onClick={() => onNavigate('vouchers')}
-                  className="bg-white rounded-xl p-3 border border-slate-200/80 flex items-center justify-between cursor-pointer hover:border-slate-300 transition"
+                  className="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm cursor-pointer hover:border-emerald-300 transition"
                 >
-                  <div className="min-w-0 pr-2">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">
                         #{v.voucherNo}
                       </span>
-                      <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
                         {v.type}
                       </span>
-                      <span className="text-[10px] text-slate-400">{v.date}</span>
+                      <span className="text-[10px] text-slate-400 font-mono">{v.date}</span>
                     </div>
-                    <p className="text-xs font-semibold text-slate-800 truncate mt-1">
-                      {v.description || 'Açıklamasız fiş'}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="text-xs font-bold text-slate-900 tabular-nums">
+                    <span className="text-xs font-extrabold text-slate-900 tabular-nums">
                       ₺{formatCurrency(total)}
-                    </p>
-                    <p className="text-[10px] text-slate-400">{v.lines.length} satır</p>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mt-1">
+                    <p className="text-xs font-semibold text-slate-800 truncate">{v.description}</p>
+                    <span className="text-[10px] text-slate-400 shrink-0">
+                      {(v.lines || []).length} satır
+                    </span>
                   </div>
                 </div>
               );
-            })
-          )}
-        </div>
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -3176,65 +4557,54 @@ function VouchersListView({
   vouchers,
   accountMap,
   companyName,
-  showToast,
-  onOpenPrintPreview,
   onEdit,
   onDelete,
-  onNew,
   onOpenMuavin,
+  onNewVoucher,
+  onOpenPrintPreview,
+  showToast,
 }) {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('Tümü');
   const [expandedId, setExpandedId] = useState(null);
 
-  const voucherTypes = ['Tümü', 'Mahsup', 'Tahsil', 'Tediye', 'Açılış', 'Kapanış'];
-
-  const filteredVouchers = useMemo(() => {
+  const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return [...vouchers]
+      .sort((a, b) => b.date.localeCompare(a.date) || (b.voucherNo || 0) - (a.voucherNo || 0))
       .filter((v) => {
         if (typeFilter !== 'Tümü' && v.type !== typeFilter) return false;
         if (!q) return true;
-        const inHeader =
+        return (
           String(v.voucherNo).includes(q) ||
-          (v.date || '').toLowerCase().includes(q) ||
           (v.description || '').toLowerCase().includes(q) ||
-          (v.type || '').toLowerCase().includes(q);
-        if (inHeader) return true;
-        return (v.lines || []).some((l) => {
-          const accName = accountMap[l.accountCode]?.name || '';
-          return (
-            (l.accountCode || '').toLowerCase().includes(q) ||
-            accName.toLowerCase().includes(q) ||
-            (l.description || '').toLowerCase().includes(q) ||
-            (l.checkNo || '').toLowerCase().includes(q)
-          );
-        });
-      })
-      .sort((a, b) => b.date.localeCompare(a.date) || (b.voucherNo || 0) - (a.voucherNo || 0));
+          (v.date || '').includes(q) ||
+          (v.lines || []).some(
+            (l) =>
+              (l.accountCode || '').toLowerCase().includes(q) ||
+              (accountMap[l.accountCode]?.name || '').toLowerCase().includes(q) ||
+              (l.description || '').toLowerCase().includes(q)
+          )
+        );
+      });
   }, [vouchers, search, typeFilter, accountMap]);
 
-  const toggleExpand = (id) => {
-    setExpandedId((prev) => (prev === id ? null : id));
-  };
-
-  const buildYevmiyeExportPayload = () => {
-    let totalDebit = 0;
-    let totalCredit = 0;
+  const buildVouchersExportPayload = () => {
     const rows = [];
-    filteredVouchers.forEach((v) => {
+    let sumD = 0;
+    let sumC = 0;
+    filtered.forEach((v) => {
       (v.lines || []).forEach((l) => {
         const d = Number(l.debit) || 0;
         const c = Number(l.credit) || 0;
-        totalDebit += d;
-        totalCredit += c;
+        sumD += d;
+        sumC += c;
         rows.push([
           `#${v.voucherNo}`,
           v.date,
           v.type,
           l.accountCode,
-          accountMap[l.accountCode]?.name || 'Tanımsız Hesap',
-          l.description || v.description || '',
+          `${accountMap[l.accountCode]?.name || l.accountCode} - ${l.description || v.description}`,
           d > 0 ? formatCurrency(d) : '',
           c > 0 ? formatCurrency(c) : '',
         ]);
@@ -3243,103 +4613,87 @@ function VouchersListView({
 
     return {
       title: 'Yevmiye Defteri Dökümü',
-      companyName: companyName || 'Defterify',
-      periodText: `Filtre: ${typeFilter} (${filteredVouchers.length} Fiş)`,
+      companyName,
+      periodText: `${filtered.length} Fiş (Filtre: ${typeFilter})`,
       summaryCards: [
-        { label: 'Toplam Fiş', value: String(filteredVouchers.length) },
-        { label: 'Toplam Borç', value: `₺${formatCurrency(totalDebit)}` },
-        { label: 'Toplam Alacak', value: `₺${formatCurrency(totalCredit)}` },
+        { label: 'Fiş Sayısı', value: `${filtered.length}` },
+        { label: 'Toplam Borç', value: `₺${formatCurrency(sumD)}` },
+        { label: 'Toplam Alacak', value: `₺${formatCurrency(sumC)}` },
       ],
       headers: [
         { label: 'Fiş No' },
         { label: 'Tarih' },
         { label: 'Tür' },
-        { label: 'Hesap Kodu' },
-        { label: 'Hesap Adı' },
+        { label: 'Hesap' },
         { label: 'Açıklama' },
-        { label: 'Borç (₺)', align: 'right' },
-        { label: 'Alacak (₺)', align: 'right' },
+        { label: 'Borç', align: 'right' },
+        { label: 'Alacak', align: 'right' },
       ],
       rows,
-      footerRow: [
-        'TOPLAM',
-        '',
-        '',
-        '',
-        '',
-        `${rows.length} Satır`,
-        formatCurrency(totalDebit),
-        formatCurrency(totalCredit),
-      ],
+      footerRow: ['TOPLAM', '', '', '', `${rows.length} Satır`, formatCurrency(sumD), formatCurrency(sumC)],
     };
   };
 
   return (
-    <div className="p-4 space-y-3.5">
-      {/* Üst Başlık ve Yeni Fiş Butonu */}
+    <div className="p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-bold text-slate-900">Yevmiye Defteri</h2>
-          <p className="text-[11px] text-slate-500">
-            Toplam {filteredVouchers.length} fiş listeleniyor
-          </p>
+          <p className="text-[11px] text-slate-500">{filtered.length} kayıt listeleniyor</p>
         </div>
         <button
-          onClick={onNew}
-          className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm"
+          onClick={onNewVoucher}
+          className="bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 active:scale-95 transition"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Yeni Fiş</span>
         </button>
       </div>
 
-      {/* Yazdır / PDF / Excel Çubuğu */}
       <div className="grid grid-cols-3 gap-1.5">
         <button
-          onClick={() => onOpenPrintPreview(buildYevmiyeExportPayload(), 'yevmiye-defteri')}
-          className="py-2 px-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-slate-400 text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition shadow-sm"
+          onClick={() => onOpenPrintPreview(buildVouchersExportPayload(), 'yevmiye-defteri')}
+          className="py-2 px-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center gap-1 shadow-sm"
         >
-          <Printer className="w-3.5 h-3.5 text-slate-600" />
-          <span>Yazdır</span>
+          <Printer className="w-3.5 h-3.5" />
+          <span>Çıktı Al</span>
         </button>
         <button
-          onClick={() => generateAndDownloadPdf(buildYevmiyeExportPayload(), 'yevmiye-defteri', showToast)}
-          className="py-2 px-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition shadow-sm"
+          onClick={() => generateAndDownloadPdf(buildVouchersExportPayload(), 'yevmiye-defteri', showToast)}
+          className="py-2 px-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-center gap-1 shadow-sm"
         >
-          <FileText className="w-3.5 h-3.5 text-rose-600" />
+          <FileText className="w-3.5 h-3.5" />
           <span>PDF Oluştur</span>
         </button>
         <button
-          onClick={() => exportTableToExcel(buildYevmiyeExportPayload(), 'yevmiye-defteri', showToast)}
-          className="py-2 px-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition shadow-sm"
+          onClick={() => exportTableToExcel(buildVouchersExportPayload(), 'yevmiye-defteri', showToast)}
+          className="py-2 px-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold flex items-center justify-center gap-1 shadow-sm"
         >
-          <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+          <FileSpreadsheet className="w-3.5 h-3.5" />
           <span>Excel (.xls)</span>
         </button>
       </div>
 
-      {/* Arama Çubuğu */}
       <div className="relative">
         <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Fiş no, tarih, hesap kodu veya açıklama ara..."
-          className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          placeholder="Fiş no, hesap kodu veya açıklama ara..."
+          className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
         />
       </div>
 
-      {/* Fiş Türü Filtreleri */}
       <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-        {voucherTypes.map((t) => (
+        {['Tümü', 'Mahsup', 'Tahsil', 'Tediye', 'Açılış', 'Kapanış'].map((t) => (
           <button
             key={t}
             onClick={() => setTypeFilter(t)}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border shrink-0 transition ${
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition shrink-0 ${
               typeFilter === t
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                ? 'bg-slate-900 text-white'
+                : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
             {t}
@@ -3347,244 +4701,168 @@ function VouchersListView({
         ))}
       </div>
 
-      {/* Fiş Kartları Listesi */}
-      <div className="space-y-2.5">
-        {filteredVouchers.length === 0 ? (
-          <div className="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 space-y-2">
-            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-              <BookOpen className="w-5 h-5" />
-            </div>
-            <p className="text-xs font-semibold text-slate-600">
-              Kriterlere uygun yevmiye fişi bulunamadı.
-            </p>
-            <button
-              onClick={onNew}
-              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:underline pt-1"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>İlk fişi oluştur</span>
-            </button>
-          </div>
-        ) : (
-          filteredVouchers.map((v) => {
-            const isExpanded = expandedId === v.id;
-            const totalDebit = (v.lines || []).reduce((s, l) => s + (Number(l.debit) || 0), 0);
-            const hasDueOrCheck = (v.lines || []).some((l) => l.dueDate || l.checkNo);
+      {filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-dashed border-slate-300">
+          Arama kriterine uygun yevmiye fişi bulunamadı.
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {filtered.map((v) => {
+            const total = (v.lines || []).reduce((s, l) => s + (Number(l.debit) || 0), 0);
+            const isOpen = expandedId === v.id;
 
             return (
               <div
                 key={v.id}
-                className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden transition"
+                className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"
               >
-                {/* Fiş Özet Başlığı (Açılır/Kapanır) */}
                 <div
-                  onClick={() => toggleExpand(v.id)}
-                  className="p-3.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-50/80 transition"
+                  onClick={() => setExpandedId(isOpen ? null : v.id)}
+                  className="p-3.5 cursor-pointer hover:bg-slate-50/70 transition"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">
                         #{v.voucherNo}
                       </span>
-                      <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                          v.type === 'Tahsil'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : v.type === 'Tediye'
-                            ? 'bg-rose-50 text-rose-700'
-                            : v.type === 'Açılış' || v.type === 'Kapanış'
-                            ? 'bg-indigo-50 text-indigo-700'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
                         {v.type}
                       </span>
-                      <span className="text-[10px] font-medium text-slate-400">{v.date}</span>
-                      {hasDueOrCheck && (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/70">
-                          Vadeli / Çek
-                        </span>
+                      <span className="text-[10px] text-slate-400 font-mono">{v.date}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-extrabold text-slate-900 tabular-nums">
+                        ₺{formatCurrency(total)}
+                      </span>
+                      {isOpen ? (
+                        <ChevronDown className="w-4 h-4 text-slate-400" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-slate-400" />
                       )}
                     </div>
-                    <p className="text-xs font-bold text-slate-800 truncate mt-1">
-                      {v.description || 'Açıklamasız fiş'}
-                    </p>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="text-right">
-                      <p className="text-xs font-extrabold text-slate-900 tabular-nums">
-                        ₺{formatCurrency(totalDebit)}
-                      </p>
-                      <p className="text-[10px] text-slate-400">{(v.lines || []).length} satır</p>
-                    </div>
-                    {isExpanded ? (
-                      <ChevronDown className="w-4 h-4 text-slate-400" />
-                    ) : (
-                      <ChevronRight className="w-4 h-4 text-slate-400" />
-                    )}
-                  </div>
+                  <p className="text-xs font-semibold text-slate-800 mt-1">{v.description}</p>
                 </div>
 
-                {/* Açılan Fiş Satırları ve İşlem Butonları */}
-                {isExpanded && (
-                  <div className="border-t border-slate-100 bg-slate-50/70">
-                    <div className="divide-y divide-slate-100">
-                      {(v.lines || []).map((line) => {
-                        const accName = accountMap[line.accountCode]?.name || 'Tanımsız Hesap';
-                        const debit = Number(line.debit) || 0;
-                        const credit = Number(line.credit) || 0;
-
-                        return (
-                          <div
-                            key={line.id}
-                            onClick={() => onOpenMuavin(line.accountCode)}
-                            className="px-3.5 py-2.5 hover:bg-white cursor-pointer transition space-y-1"
-                            title="Bu hesabın Muavin ekstresini aç"
-                          >
-                            <div className="flex items-center justify-between gap-2 text-xs">
-                              <div className="min-w-0 flex-1 truncate">
-                                <span className="font-mono text-[11px] font-bold text-indigo-700 mr-1.5">
-                                  {line.accountCode}
-                                </span>
-                                <span className="font-semibold text-slate-800">{accName}</span>
-                              </div>
-                              <div className="shrink-0 text-right tabular-nums font-bold">
-                                {debit > 0 ? (
-                                  <span className="text-indigo-700">
-                                    B: ₺{formatCurrency(debit)}
-                                  </span>
-                                ) : (
-                                  <span className="text-emerald-700">
-                                    A: ₺{formatCurrency(credit)}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            {line.description && (
-                              <p className="text-[11px] text-slate-500 pl-0.5 truncate">
-                                {line.description}
+                {isOpen && (
+                  <div className="border-t border-slate-100 bg-slate-50/60 p-3 space-y-2">
+                    <div className="divide-y divide-slate-200/60">
+                      {(v.lines || []).map((l) => (
+                        <div
+                          key={l.id}
+                          onClick={() => onOpenMuavin(l.accountCode)}
+                          className="py-1.5 flex items-start justify-between gap-2 text-[11px] cursor-pointer hover:bg-white rounded px-1"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-mono font-bold text-indigo-700 mr-1.5">
+                              {l.accountCode}
+                            </span>
+                            <span className="font-semibold text-slate-800">
+                              {accountMap[l.accountCode]?.name || l.accountCode}
+                            </span>
+                            {l.description && (
+                              <p className="text-[10px] text-slate-500">{l.description}</p>
+                            )}
+                            {(l.dueDate || l.checkNo) && (
+                              <p className="text-[10px] text-amber-700 font-semibold mt-0.5">
+                                {l.dueDate ? `Vade: ${l.dueDate}` : ''}{' '}
+                                {l.checkNo ? `• Çek: ${l.checkNo} (${l.checkBank || '-'})` : ''}
                               </p>
                             )}
-
-                            {(line.dueDate || line.checkNo || line.checkBank) && (
-                              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                {line.dueDate && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/70 px-1.5 py-0.5 rounded-md">
-                                    <Calendar className="w-3 h-3" />
-                                    Vade: {line.dueDate}
-                                  </span>
-                                )}
-                                {line.checkNo && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-cyan-50 text-cyan-800 border border-cyan-200/70 px-1.5 py-0.5 rounded-md">
-                                    <FileCheck className="w-3 h-3" />
-                                    Çek: {line.checkNo}
-                                    {line.checkBank ? ` (${line.checkBank})` : ''}
-                                  </span>
-                                )}
-                              </div>
+                          </div>
+                          <div className="text-right shrink-0 tabular-nums">
+                            {Number(l.debit) > 0 && (
+                              <span className="font-bold text-emerald-700 block">
+                                B: ₺{formatCurrency(l.debit)}
+                              </span>
+                            )}
+                            {Number(l.credit) > 0 && (
+                              <span className="font-bold text-rose-600 block">
+                                A: ₺{formatCurrency(l.credit)}
+                              </span>
                             )}
                           </div>
-                        );
-                      })}
+                        </div>
+                      ))}
                     </div>
 
-                    {/* Düzenle & Sil Alt Barı */}
-                    <div className="px-3.5 py-2.5 bg-white border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-[10px] text-slate-400">
-                        Satıra dokun → Muavin Ekstresi
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onEdit(v);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-bold hover:bg-indigo-100 transition"
-                        >
-                          <Edit3 className="w-3 h-3" />
-                          <span>Düzenle</span>
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDelete(v);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold hover:bg-rose-100 transition"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>Sil</span>
-                        </button>
-                      </div>
+                    <div className="flex gap-2 pt-2 border-t border-slate-200/70">
+                      <button
+                        onClick={() => onEdit(v)}
+                        className="flex-1 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Düzenle</span>
+                      </button>
+                      <button
+                        onClick={() => onDelete(v)}
+                        className="flex-1 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center justify-center gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Sil</span>
+                      </button>
                     </div>
                   </div>
                 )}
               </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
 // ============================================================================
-// 3. YEVMİYE FİŞİ GİRİŞİ
+// 3. YENİ YEVMİYE FİŞİ GİRİŞİ
 // ============================================================================
 function VoucherEntryView({
-  postableAccounts,
-  initialVoucher,
+  accounts,
+  editingVoucher,
   onSave,
   onCancel,
   onOpenQuickAccount,
   showToast,
 }) {
   const todayStr = new Date().toISOString().split('T')[0];
+  const [date, setDate] = useState(editingVoucher?.date || todayStr);
+  const [type, setType] = useState(editingVoucher?.type || 'Mahsup');
+  const [description, setDescription] = useState(editingVoucher?.description || '');
+  const [lines, setLines] = useState(() => {
+    if (editingVoucher?.lines?.length) {
+      return editingVoucher.lines.map((l) => ({
+        ...l,
+        debit: l.debit ? String(l.debit) : '',
+        credit: l.credit ? String(l.credit) : '',
+        dueDate: l.dueDate || '',
+        checkNo: l.checkNo || '',
+        checkBank: l.checkBank || '',
+      }));
+    }
+    return [
+      { id: 'nl-1', accountCode: '770.01', description: '', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+      { id: 'nl-2', accountCode: '102.01', description: '', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+    ];
+  });
 
-  const [date, setDate] = useState(initialVoucher?.date || todayStr);
-  const [type, setType] = useState(initialVoucher?.type || 'Mahsup');
-  const [description, setDescription] = useState(initialVoucher?.description || '');
-  const [lines, setLines] = useState(
-    initialVoucher?.lines?.length
-      ? initialVoucher.lines.map((l) => ({
-          ...l,
-          debit: l.debit || '',
-          credit: l.credit || '',
-          dueDate: l.dueDate || '',
-          checkNo: l.checkNo || '',
-          checkBank: l.checkBank || '',
-        }))
-      : [
-          { id: `l-${Date.now()}-1`, accountCode: '770.01', description: '', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
-          { id: `l-${Date.now()}-2`, accountCode: '309.01', description: '', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
-        ]
-  );
+  const totals = useMemo(() => {
+    const d = lines.reduce((s, l) => s + (parseFloat(l.debit) || 0), 0);
+    const c = lines.reduce((s, l) => s + (parseFloat(l.credit) || 0), 0);
+    return { debit: d, credit: c, diff: d - c };
+  }, [lines]);
 
-  const totalDebit = lines.reduce((s, l) => s + (parseFloat(l.debit) || 0), 0);
-  const totalCredit = lines.reduce((s, l) => s + (parseFloat(l.credit) || 0), 0);
-  const diff = Number((totalDebit - totalCredit).toFixed(2));
-  const isBalanced = Math.abs(diff) < 0.01 && totalDebit > 0;
+  const isBalanced = Math.abs(totals.diff) < 0.01 && totals.debit > 0;
 
-  const updateLine = (id, field, value) => {
-    setLines((prev) =>
-      prev.map((l) => {
-        if (l.id !== id) return l;
-        const updated = { ...l, [field]: value };
-        // Aynı satırda hem borç hem alacak girilmesini engelle
-        if (field === 'debit' && parseFloat(value) > 0) updated.credit = '';
-        if (field === 'credit' && parseFloat(value) > 0) updated.debit = '';
-        return updated;
-      })
-    );
+  const updateLine = (id, patch) => {
+    setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   };
 
   const addLine = () => {
     setLines((prev) => [
       ...prev,
       {
-        id: `l-${Date.now()}-${Math.random()}`,
-        accountCode: postableAccounts[0]?.code || '100.01',
+        id: `nl-${Date.now()}-${prev.length}`,
+        accountCode: accounts[0]?.code || '100.01',
         description: '',
         debit: '',
         credit: '',
@@ -3603,376 +4881,327 @@ function VoucherEntryView({
     setLines((prev) => prev.filter((l) => l.id !== id));
   };
 
-  // Farkı tek dokunuşla kapat
   const handleAutoBalance = () => {
-    if (Math.abs(diff) < 0.01) return;
-    const absDiff = Math.abs(diff).toFixed(2);
-    const emptyIdx = lines.findIndex((l) => !parseFloat(l.debit) && !parseFloat(l.credit));
-    if (emptyIdx !== -1) {
-      setLines((prev) =>
-        prev.map((l, idx) => {
-          if (idx !== emptyIdx) return l;
-          return diff > 0
-            ? { ...l, credit: absDiff, debit: '' }
-            : { ...l, debit: absDiff, credit: '' };
-        })
-      );
+    if (Math.abs(totals.diff) < 0.01) return;
+    const last = lines[lines.length - 1];
+    if (!last) return;
+    if (totals.diff > 0) {
+      updateLine(last.id, {
+        credit: String(((parseFloat(last.credit) || 0) + totals.diff).toFixed(2)),
+        debit: '',
+      });
     } else {
-      setLines((prev) => [
-        ...prev,
-        {
-          id: `l-${Date.now()}`,
-          accountCode: diff > 0 ? '102.01' : '770.01',
-          description: 'Dengeleme satırı',
-          debit: diff < 0 ? absDiff : '',
-          credit: diff > 0 ? absDiff : '',
-          dueDate: '',
-          checkNo: '',
-          checkBank: '',
-        },
-      ]);
+      updateLine(last.id, {
+        debit: String(((parseFloat(last.debit) || 0) + Math.abs(totals.diff)).toFixed(2)),
+        credit: '',
+      });
     }
   };
 
-  // Hızlı Şablonlar
   const applyTemplate = (tpl) => {
-    if (tpl === 'market_kk') {
+    if (tpl === 'market') {
       setType('Mahsup');
       setDescription('Market alışverişi (Kredi Kartı)');
       setLines([
-        { id: `t1-${Date.now()}`, accountCode: '770.01', description: 'Market harcaması', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
-        { id: `t2-${Date.now()}`, accountCode: '309.01', description: 'Kredi kartı', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+        { id: 't1', accountCode: '770.01', description: 'Market gıda harcaması', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+        { id: 't2', accountCode: '309.01', description: 'Kredi kartı ödemesi', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
       ]);
     } else if (tpl === 'maas') {
       setType('Tahsil');
       setDescription('Aylık maaş tahsilatı');
       setLines([
-        { id: `t1-${Date.now()}`, accountCode: '102.01', description: 'Bankaya yatan maaş', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
-        { id: `t2-${Date.now()}`, accountCode: '600.01', description: 'Maaş geliri', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+        { id: 't1', accountCode: '102.01', description: 'Bankaya yatan maaş', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+        { id: 't2', accountCode: '600.01', description: 'Maaş geliri', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
       ]);
-    } else if (tpl === 'kk_odeme') {
+    } else if (tpl === 'kart') {
       setType('Tediye');
       setDescription('Kredi kartı borç ödemesi');
       setLines([
-        { id: `t1-${Date.now()}`, accountCode: '309.01', description: 'Kart borç kapatma', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
-        { id: `t2-${Date.now()}`, accountCode: '102.01', description: 'Bankadan ödeme', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+        { id: 't1', accountCode: '309.01', description: 'Kart ekstre kapatma', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+        { id: 't2', accountCode: '102.01', description: 'Bankadan ödeme', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
       ]);
-    } else if (tpl === 'satis_kdv') {
+    } else if (tpl === 'satis') {
       setType('Mahsup');
-      setDescription('Vadeli hizmet/ürün satışı (KDV dahil)');
+      setDescription('Vadeli satış faturası (+KDV)');
       setLines([
-        { id: `t1-${Date.now()}`, accountCode: '120.01', description: 'Alıcı cari borç', debit: '', credit: '', dueDate: todayStr, checkNo: '', checkBank: '' },
-        { id: `t2-${Date.now()}`, accountCode: '600.02', description: 'Satış matrahı', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
-        { id: `t3-${Date.now()}`, accountCode: '391.01', description: 'Hesaplanan KDV', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+        { id: 't1', accountCode: '120.01', description: 'Müşteri fatura alacağı', debit: '', credit: '', dueDate: todayStr, checkNo: '', checkBank: '' },
+        { id: 't2', accountCode: '600.02', description: 'Hizmet / satış geliri', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+        { id: 't3', accountCode: '391.01', description: '%20 Hesaplanan KDV', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
       ]);
-    } else if (tpl === 'alis_kdv') {
+    } else if (tpl === 'alis') {
       setType('Mahsup');
-      setDescription('Satıcıdan vadeli alım (KDV dahil)');
+      setDescription('Vadeli alış faturası (+KDV)');
       setLines([
-        { id: `t1-${Date.now()}`, accountCode: '770.01', description: 'Alım matrahı', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
-        { id: `t2-${Date.now()}`, accountCode: '191.01', description: 'İndirilecek KDV', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
-        { id: `t3-${Date.now()}`, accountCode: '320.01', description: 'Satıcı cari alacak', debit: '', credit: '', dueDate: todayStr, checkNo: '', checkBank: '' },
+        { id: 't1', accountCode: '770.07', description: 'Mal / hizmet alımı', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+        { id: 't2', accountCode: '191.01', description: '%20 İndirilecek KDV', debit: '', credit: '', dueDate: '', checkNo: '', checkBank: '' },
+        { id: 't3', accountCode: '320.01', description: 'Satıcı vadeli borç', debit: '', credit: '', dueDate: todayStr, checkNo: '', checkBank: '' },
       ]);
     }
   };
 
-  const handleSubmit = () => {
-    const cleanedLines = lines
-      .map((l) => {
-        const supportsDue = ['1', '2', '3', '4'].includes(l.accountCode?.[0]);
-        const isCheck = l.accountCode?.startsWith('101') || l.accountCode?.startsWith('103');
-        return {
-          id: l.id,
-          accountCode: l.accountCode,
-          description: l.description.trim(),
-          debit: parseFloat(l.debit) || 0,
-          credit: parseFloat(l.credit) || 0,
-          ...(supportsDue && l.dueDate ? { dueDate: l.dueDate } : {}),
-          ...(isCheck && l.checkNo?.trim() ? { checkNo: l.checkNo.trim() } : {}),
-          ...(isCheck && l.checkBank?.trim() ? { checkBank: l.checkBank.trim() } : {}),
-        };
-      })
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!isBalanced) {
+      showToast('Borç ve Alacak toplamları eşit ve sıfırdan büyük olmalıdır.', 'error');
+      return;
+    }
+    const cleanLines = lines
+      .map((l) => ({
+        id: l.id,
+        accountCode: l.accountCode,
+        description: l.description.trim(),
+        debit: Number((parseFloat(l.debit) || 0).toFixed(2)),
+        credit: Number((parseFloat(l.credit) || 0).toFixed(2)),
+        ...(l.dueDate ? { dueDate: l.dueDate } : {}),
+        ...(l.checkNo ? { checkNo: l.checkNo.trim() } : {}),
+        ...(l.checkBank ? { checkBank: l.checkBank.trim() } : {}),
+      }))
       .filter((l) => l.debit > 0 || l.credit > 0);
 
-    if (cleanedLines.length < 2) {
-      showToast('En az iki tutarlı yevmiye satırı girmelisiniz.', 'error');
-      return;
-    }
-    if (!isBalanced) {
-      showToast('Borç ve Alacak toplamları eşit olmadan fiş kaydedilemez.', 'error');
-      return;
-    }
-
     onSave({
-      voucherNo: initialVoucher?.voucherNo,
+      voucherNo: editingVoucher?.voucherNo || 0,
       date,
       type,
-      description: description.trim() || 'Yevmiye Fişi',
-      lines: cleanedLines,
+      description: description.trim() || `${type} Fişi`,
+      lines: cleanLines,
     });
   };
 
   return (
-    <div className="p-4 space-y-4 pb-32">
-      {/* Üst Başlık */}
+    <form onSubmit={handleSubmit} className="p-4 space-y-3.5">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onCancel}
-            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              {initialVoucher ? `Fiş #${initialVoucher.voucherNo} Düzenle` : 'Yeni Yevmiye Fişi'}
-            </h2>
-            <p className="text-[11px] text-slate-500">Çift taraflı borç / alacak kaydı</p>
-          </div>
-        </div>
+        <h2 className="text-base font-bold text-slate-900">
+          {editingVoucher ? `Fiş #${editingVoucher.voucherNo} Düzenle` : 'Yeni Yevmiye Fişi'}
+        </h2>
         <button
+          type="button"
           onClick={onOpenQuickAccount}
-          className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-1.5 rounded-lg border border-indigo-100 flex items-center gap-1"
+          className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg"
         >
-          <Plus className="w-3 h-3" />
-          <span>Yeni Hesap</span>
+          + Hesap Ekle
         </button>
       </div>
 
-      {/* Hızlı Şablonlar */}
-      {!initialVoucher && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {[
-            { id: 'market_kk', label: 'Kartla Market' },
-            { id: 'maas', label: 'Maaş Girişi' },
-            { id: 'kk_odeme', label: 'Kart Borç Ödeme' },
-            { id: 'satis_kdv', label: 'Satış (120+391)' },
-            { id: 'alis_kdv', label: 'Alış (320+191)' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => applyTemplate(t.id)}
-              className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:border-emerald-400 shrink-0"
-            >
-              + {t.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+        {[
+          { id: 'market', label: 'Market (KK)' },
+          { id: 'maas', label: 'Maaş' },
+          { id: 'kart', label: 'Kart Öde' },
+          { id: 'satis', label: 'Satış (120+391)' },
+          { id: 'alis', label: 'Alış (320+191)' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => applyTemplate(t.id)}
+            className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-700 whitespace-nowrap shrink-0 hover:border-emerald-400"
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      {/* Fiş Üst Bilgileri */}
-      <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-3">
-        <div className="grid grid-cols-2 gap-2.5">
+      <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+        <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Tarih</label>
+            <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Fiş Tarihi</label>
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Fiş Türü</label>
+            <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Fiş Türü</label>
             <select
               value={type}
               onChange={(e) => setType(e.target.value)}
-              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
             >
-              <option value="Mahsup">Mahsup Fişi</option>
-              <option value="Tahsil">Tahsil Fişi</option>
-              <option value="Tediye">Tediye Fişi</option>
-              <option value="Açılış">Açılış Fişi</option>
+              <option value="Mahsup">Mahsup</option>
+              <option value="Tahsil">Tahsil</option>
+              <option value="Tediye">Tediye</option>
+              <option value="Açılış">Açılış</option>
+              <option value="Kapanış">Kapanış</option>
             </select>
           </div>
         </div>
-
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-            Fiş Genel Açıklaması
-          </label>
-          <input
-            type="text"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Örn: Haftalık market alışverişi"
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          />
-        </div>
+        <input
+          type="text"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Fiş genel açıklaması..."
+          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
+        />
       </div>
 
-      {/* Yevmiye Satırları (Dikey Mobil Kart Yapısı) */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Yevmiye Satırları ({lines.length})
-          </h3>
-          <button
-            onClick={addLine}
-            className="text-xs font-semibold text-emerald-600 flex items-center gap-1"
-          >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>Satır Ekle</span>
-          </button>
-        </div>
+        {lines.map((line, idx) => {
+          const firstDigit = (line.accountCode || '')[0];
+          const needsDue = ['1', '2', '3', '4'].includes(firstDigit);
+          const isCheck =
+            (line.accountCode || '').startsWith('101') || (line.accountCode || '').startsWith('103');
 
-        {lines.map((line, index) => (
-          <div
-            key={line.id}
-            className="bg-white rounded-2xl p-3 border border-slate-200/90 space-y-2.5 shadow-sm"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-bold text-slate-400">SATIR #{index + 1}</span>
-              <button
-                onClick={() => removeLine(line.id)}
-                className="text-slate-400 hover:text-rose-600 p-0.5"
-                title="Satırı Sil"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <select
-              value={line.accountCode}
-              onChange={(e) => updateLine(line.id, 'accountCode', e.target.value)}
-              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          return (
+            <div
+              key={line.id}
+              className="bg-white rounded-2xl p-3 border border-slate-200/90 space-y-2 shadow-sm"
             >
-              {postableAccounts.map((acc) => (
-                <option key={acc.code} value={acc.code}>
-                  {acc.code} - {acc.name}
-                </option>
-              ))}
-            </select>
-
-            <input
-              type="text"
-              value={line.description}
-              onChange={(e) => updateLine(line.id, 'description', e.target.value)}
-              placeholder="Satır açıklaması (opsiyonel)"
-              className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[10px] font-bold text-indigo-600 mb-0.5">
-                  BORÇ (₺)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  inputMode="decimal"
-                  value={line.debit}
-                  onChange={(e) => updateLine(line.id, 'debit', e.target.value)}
-                  placeholder="0,00"
-                  className="w-full px-2.5 py-2 bg-indigo-50/40 border border-indigo-200/80 rounded-xl text-xs font-bold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold text-slate-400">Satır #{idx + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => removeLine(line.id)}
+                  className="text-slate-400 hover:text-rose-600 p-0.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
               </div>
-              <div>
-                <label className="block text-[10px] font-bold text-emerald-700 mb-0.5">
-                  ALACAK (₺)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  inputMode="decimal"
-                  value={line.credit}
-                  onChange={(e) => updateLine(line.id, 'credit', e.target.value)}
-                  placeholder="0,00"
-                  className="w-full px-2.5 py-2 bg-emerald-50/40 border border-emerald-200/80 rounded-xl text-xs font-bold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-            </div>
 
-            {/* 1, 2, 3, 4 ile başlayan hesaplar için Vade Tarihi (ve 101/103 için Çek Bilgisi) */}
-            {['1', '2', '3', '4'].includes(line.accountCode?.[0]) && (
-              <div className="pt-2 border-t border-slate-100 space-y-2">
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <label className="text-[10px] font-bold text-amber-700 shrink-0">
-                    Vade Tarihi:
-                  </label>
+              <select
+                value={line.accountCode}
+                onChange={(e) => updateLine(line.id, { accountCode: e.target.value })}
+                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold font-mono"
+              >
+                {accounts.map((acc) => (
+                  <option key={acc.code} value={acc.code}>
+                    {acc.code} - {acc.name}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="text"
+                value={line.description}
+                onChange={(e) => updateLine(line.id, { description: e.target.value })}
+                placeholder="Satır açıklaması (opsiyonel)"
+                className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[9px] font-bold text-emerald-600 mb-0.5">BORÇ (₺)</label>
                   <input
-                    type="date"
-                    value={line.dueDate || ''}
-                    onChange={(e) => updateLine(line.id, 'dueDate', e.target.value)}
-                    className="flex-1 px-2 py-1.5 bg-amber-50/60 border border-amber-200/80 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    type="number"
+                    step="0.01"
+                    value={line.debit}
+                    onChange={(e) => updateLine(line.id, { debit: e.target.value, credit: '' })}
+                    placeholder="0,00"
+                    className="w-full px-2.5 py-2 bg-emerald-50/40 border border-emerald-200 rounded-xl text-xs font-extrabold tabular-nums"
                   />
                 </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-rose-600 mb-0.5">ALACAK (₺)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={line.credit}
+                    onChange={(e) => updateLine(line.id, { credit: e.target.value, debit: '' })}
+                    placeholder="0,00"
+                    className="w-full px-2.5 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-extrabold tabular-nums"
+                  />
+                </div>
+              </div>
 
-                {(line.accountCode.startsWith('101') || line.accountCode.startsWith('103')) && (
-                  <div className="grid grid-cols-2 gap-2">
+              {needsDue && (
+                <div className="pt-1.5 border-t border-slate-100 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <label className="text-[10px] font-bold text-amber-700 shrink-0">Vade Tarihi:</label>
                     <input
-                      type="text"
-                      value={line.checkNo || ''}
-                      onChange={(e) => updateLine(line.id, 'checkNo', e.target.value)}
-                      placeholder="Çek Seri / No"
-                      className="px-2.5 py-1.5 bg-cyan-50/50 border border-cyan-200/80 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                    />
-                    <input
-                      type="text"
-                      value={line.checkBank || ''}
-                      onChange={(e) => updateLine(line.id, 'checkBank', e.target.value)}
-                      placeholder="Banka / Keşideci"
-                      className="px-2.5 py-1.5 bg-cyan-50/50 border border-cyan-200/80 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                      type="date"
+                      value={line.dueDate}
+                      onChange={(e) => updateLine(line.id, { dueDate: e.target.value })}
+                      className="flex-1 px-2 py-1 bg-amber-50/50 border border-amber-200 rounded-lg text-[11px] font-bold"
                     />
                   </div>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
+                  {isCheck && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={line.checkNo}
+                        onChange={(e) => updateLine(line.id, { checkNo: e.target.value })}
+                        placeholder="Çek Seri / No"
+                        className="px-2 py-1.5 bg-cyan-50/50 border border-cyan-200 rounded-lg text-[11px] font-mono font-bold"
+                      />
+                      <input
+                        type="text"
+                        value={line.checkBank}
+                        onChange={(e) => updateLine(line.id, { checkBank: e.target.value })}
+                        placeholder="Banka / Keşideci"
+                        className="px-2 py-1.5 bg-cyan-50/50 border border-cyan-200 rounded-lg text-[11px]"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={addLine}
+          className="w-full py-2.5 rounded-xl border border-dashed border-slate-300 text-slate-600 text-xs font-bold hover:border-emerald-400 hover:text-emerald-700 transition"
+        >
+          + Yeni Satır Ekle
+        </button>
       </div>
 
-      {/* Sabit Canlı Denge ve Kaydet Çubuğu */}
-      <div className="bg-slate-900 text-white rounded-2xl p-3.5 shadow-lg space-y-2.5">
-        <div className="grid grid-cols-3 gap-2 text-center">
+      <div className="bg-slate-900 text-white rounded-2xl p-3.5 space-y-2.5">
+        <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
           <div>
-            <p className="text-[10px] text-slate-400">Top. Borç</p>
-            <p className="text-xs font-bold tabular-nums">₺{formatCurrency(totalDebit)}</p>
+            <p className="text-slate-400 text-[9px]">Toplam Borç</p>
+            <p className="font-bold text-emerald-400 tabular-nums">₺{formatCurrency(totals.debit)}</p>
           </div>
           <div>
-            <p className="text-[10px] text-slate-400">Top. Alacak</p>
-            <p className="text-xs font-bold tabular-nums">₺{formatCurrency(totalCredit)}</p>
+            <p className="text-slate-400 text-[9px]">Toplam Alacak</p>
+            <p className="font-bold text-rose-400 tabular-nums">₺{formatCurrency(totals.credit)}</p>
           </div>
           <div>
-            <p className="text-[10px] text-slate-400">Fark</p>
+            <p className="text-slate-400 text-[9px]">Fark</p>
             <p
-              className={`text-xs font-bold tabular-nums ${
-                Math.abs(diff) < 0.01 ? 'text-emerald-400' : 'text-rose-400'
+              className={`font-extrabold tabular-nums ${
+                isBalanced ? 'text-emerald-400' : 'text-amber-300'
               }`}
             >
-              ₺{formatCurrency(Math.abs(diff))}
+              ₺{formatCurrency(Math.abs(totals.diff))}
             </p>
           </div>
         </div>
 
         <div className="flex gap-2">
-          {Math.abs(diff) >= 0.01 && (
+          {!isBalanced && Math.abs(totals.diff) >= 0.01 && (
             <button
+              type="button"
               onClick={handleAutoBalance}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold active:scale-95 transition"
+              className="flex-1 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold active:scale-95 transition"
             >
               Farkı Kapat
             </button>
           )}
           <button
-            onClick={handleSubmit}
-            disabled={!isBalanced}
-            className="flex-[2] py-2.5 px-4 rounded-xl bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition"
+            type="button"
+            onClick={onCancel}
+            className="px-3.5 py-2 rounded-xl bg-white/10 text-slate-200 text-xs font-bold"
           >
-            <Check className="w-4 h-4" />
-            <span>{initialVoucher ? 'Değişiklikleri Kaydet' : 'Yevmiyeye Kaydet'}</span>
+            İptal
+          </button>
+          <button
+            type="submit"
+            disabled={!isBalanced}
+            className="flex-1 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold disabled:opacity-40 active:scale-95 transition"
+          >
+            {editingVoucher ? 'Güncelle' : 'Fişi Kaydet'}
           </button>
         </div>
       </div>
-    </div>
+    </form>
   );
 }
 
 // ============================================================================
-// 4. RAPORLAR (MİZAN, MUAVİN, BİLANÇO, GELİR TABLOSU, NAKİT AKIŞ, CARİ, VADE, ÇEK)
+// 4. RAPORLAR EKRANI
 // ============================================================================
 function ReportsView({
   subTab,
@@ -3995,17 +5224,72 @@ function ReportsView({
   onStockTransaction,
   onAddRecipe,
   onExecuteProduction,
+  payroll,
+  setPayroll,
+  naceCatalog,
+  onSyncNace,
+  onImportNaceFile,
+  onPostPayrollVoucher,
   onCreateMonthlyKdvVoucher,
   onCreatePeriodEndTransferVoucher,
   onCreateClosingVoucher,
   onCreateOpeningFromClosingVoucher,
+  onImportMizanPaste,
   darkMode,
 }) {
-  const [mizanMode, setMizanMode] = useState('detail'); // detail | main
-  const [bilancoSide, setBilancoSide] = useState('aktif'); // aktif | pasif
-  const [cariFilter, setCariFilter] = useState('all'); // all | alici | satici
-  const [vadeFilter, setVadeFilter] = useState('all'); // all | gecikmis | yaklasan | ileri
-  const [cekFilter, setCekFilter] = useState('all'); // all | alinan | verilen
+  const [mizanMode, setMizanMode] = useState('detail');
+  const [bilancoSide, setBilancoSide] = useState('aktif');
+  const [vadeFilter, setVadeFilter] = useState('tumu');
+
+  const [showMizanPaste, setShowMizanPaste] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [pasteDate, setPasteDate] = useState(dateRange.start);
+  const [pasteType, setPasteType] = useState('Açılış');
+
+  const parsedMizanPaste = useMemo(() => {
+    if (!pasteText.trim()) return [];
+    const lines = pasteText.trim().split(/\r?\n/);
+    const parseTrNum = (raw) => {
+      if (!raw) return 0;
+      let s = String(raw).trim().replace(/[₺\s]/g, '');
+      if (s.includes(',') && s.includes('.')) {
+        s = s.replace(/\./g, '').replace(',', '.');
+      } else if (s.includes(',')) {
+        s = s.replace(',', '.');
+      }
+      const n = parseFloat(s);
+      return Number.isFinite(n) ? Math.abs(n) : 0;
+    };
+
+    const result = [];
+    lines.forEach((ln) => {
+      const cols = ln.split('\t').map((c) => c.trim());
+      if (cols.length < 3) return;
+      const code = cols[0];
+      if (!/^\d{3}/.test(code)) return;
+      const name = cols[1] || code;
+      let debit = 0;
+      let credit = 0;
+      if (cols.length >= 6) {
+        const bBal = parseTrNum(cols[4]);
+        const cBal = parseTrNum(cols[5]);
+        if (bBal > 0 || cBal > 0) {
+          debit = bBal;
+          credit = cBal;
+        } else {
+          debit = parseTrNum(cols[2]);
+          credit = parseTrNum(cols[3]);
+        }
+      } else {
+        debit = parseTrNum(cols[2]);
+        credit = parseTrNum(cols[3] || '0');
+      }
+      if (debit > 0 || credit > 0) {
+        result.push({ code, name, debit, credit });
+      }
+    });
+    return result;
+  }, [pasteText]);
 
   const tabs = [
     { id: 'mizan', label: 'Mizan' },
@@ -4013,511 +5297,335 @@ function ReportsView({
     { id: 'bilanco', label: 'Bilanço' },
     { id: 'gelir', label: 'Gelir Tab.' },
     { id: 'nakit', label: 'Nakit Akış' },
-    { id: 'grafik', label: 'Grafikler' },
-    { id: 'analiz', label: 'Mali Analiz' },
-    { id: 'stok', label: 'Stok & Üretim' },
-    { id: 'donem', label: 'Dönem Sonu' },
     { id: 'cari', label: 'Cari Hesap' },
     { id: 'vade', label: 'Vade Takip' },
     { id: 'cek', label: 'Çek Takip' },
+    { id: 'grafik', label: 'Grafikler' },
+    { id: 'analiz', label: 'Mali Analiz' },
+    { id: 'stok', label: 'Stok & Üretim' },
+    { id: 'bordro', label: 'Bordro' },
+    { id: 'donem', label: 'Dönem Sonu' },
   ];
 
-  // Muavin hesap hareketleri hesaplaması
-  const muavinData = useMemo(() => {
-    const rows = [];
+  const muavinRows = useMemo(() => {
+    const list = [];
     let running = 0;
     const isDebitNature =
       selectedMuavinCode.startsWith('1') ||
       selectedMuavinCode.startsWith('2') ||
-      selectedMuavinCode.startsWith('7');
+      selectedMuavinCode.startsWith('7') ||
+      selectedMuavinCode.startsWith('62') ||
+      selectedMuavinCode.startsWith('63') ||
+      selectedMuavinCode.startsWith('66');
 
-    // Dönem öncesi devir bakiyesi
-    let openingDebit = 0;
-    let openingCredit = 0;
-    vouchers
-      .filter((v) => v.date < dateRange.start)
+    [...vouchers]
+      .filter((v) => v.date >= dateRange.start && v.date <= dateRange.end)
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.voucherNo || 0) - (b.voucherNo || 0))
       .forEach((v) => {
         (v.lines || []).forEach((l) => {
           if (
             l.accountCode === selectedMuavinCode ||
             l.accountCode.startsWith(selectedMuavinCode + '.')
           ) {
-            openingDebit += Number(l.debit) || 0;
-            openingCredit += Number(l.credit) || 0;
+            const d = Number(l.debit) || 0;
+            const c = Number(l.credit) || 0;
+            running += isDebitNature ? d - c : c - d;
+            list.push({
+              id: `${v.id}-${l.id}`,
+              date: v.date,
+              voucherNo: v.voucherNo,
+              description: l.description || v.description,
+              debit: d,
+              credit: c,
+              balance: running,
+            });
           }
         });
       });
+    return list;
+  }, [vouchers, dateRange, selectedMuavinCode]);
 
-    running = isDebitNature ? openingDebit - openingCredit : openingCredit - openingDebit;
+  const mizanData = mizanMode === 'detail' ? engine.mizanDetail : engine.mizanMain;
+  const mizanTotals = useMemo(() => {
+    return mizanData.reduce(
+      (acc, r) => {
+        acc.debit += r.debit;
+        acc.credit += r.credit;
+        acc.debitBalance += r.debitBalance;
+        acc.creditBalance += r.creditBalance;
+        return acc;
+      },
+      { debit: 0, credit: 0, debitBalance: 0, creditBalance: 0 }
+    );
+  }, [mizanData]);
 
-    const sortedInRange = [...vouchers]
-      .filter((v) => v.date >= dateRange.start && v.date <= dateRange.end)
-      .sort((a, b) => a.date.localeCompare(b.date) || a.voucherNo - b.voucherNo);
-
-    sortedInRange.forEach((v) => {
-      (v.lines || []).forEach((l) => {
-        if (
-          l.accountCode === selectedMuavinCode ||
-          l.accountCode.startsWith(selectedMuavinCode + '.')
-        ) {
-          const d = Number(l.debit) || 0;
-          const c = Number(l.credit) || 0;
-          running += isDebitNature ? d - c : c - d;
-          rows.push({
-            id: `${v.id}-${l.id}`,
-            date: v.date,
-            voucherNo: v.voucherNo,
-            accountCode: l.accountCode,
-            description: l.description || v.description,
-            debit: d,
-            credit: c,
-            balance: running,
-          });
-        }
-      });
-    });
-
-    const totalDebit = openingDebit + rows.reduce((s, r) => s + r.debit, 0);
-    const totalCredit = openingCredit + rows.reduce((s, r) => s + r.credit, 0);
-
-    return {
-      rows,
-      openingBalance: isDebitNature ? openingDebit - openingCredit : openingCredit - openingDebit,
-      closingBalance: running,
-      totalDebit,
-      totalCredit,
-      isDebitNature,
-    };
-  }, [vouchers, selectedMuavinCode, dateRange]);
-
-  // Muavin CSV Dışa Aktarma
-  const handleExportMuavinCSV = () => {
-    const header = 'Tarih;Fiş No;Hesap Kodu;Açıklama;Borç;Alacak;Bakiye\n';
-    const body = muavinData.rows
-      .map(
-        (r) =>
-          `${r.date};${r.voucherNo};${r.accountCode};"${(r.description || '').replace(/"/g, '""')}";${r.debit.toFixed(2)};${r.credit.toFixed(2)};${r.balance.toFixed(2)}`
-      )
-      .join('\n');
-    const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `muavin-${selectedMuavinCode}-${dateRange.end}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Muavin ekstresi CSV olarak indirildi.');
-  };
-
-  // Aktif Rapor Sekmesine Göre Yazdır / PDF / Excel Verisi Üretici
-  const buildActiveReportExportPayload = () => {
-    const comp = companyName || 'Defterify';
-    const periodText = `${dateRange.start} - ${dateRange.end}`;
+  const buildCurrentReportPayload = () => {
+    const periodText = `${dateRange.start} / ${dateRange.end}`;
 
     if (subTab === 'mizan') {
-      const list = mizanMode === 'detail' ? engine.mizanDetail : engine.mizanMain;
-      const sumD = list.reduce((s, r) => s + r.debit, 0);
-      const sumC = list.reduce((s, r) => s + r.credit, 0);
-      const sumDB = list.reduce((s, r) => s + r.debitBalance, 0);
-      const sumCB = list.reduce((s, r) => s + r.creditBalance, 0);
       return {
-        fileKey: 'mizan',
-        payload: {
-          title: mizanMode === 'detail' ? 'Mizan Raporu (Muavin Detay)' : 'Mizan Raporu (Ana Hesap)',
-          companyName: comp,
-          periodText,
-          summaryCards: [
-            { label: 'Toplam Borç', value: `₺${formatCurrency(sumD)}` },
-            { label: 'Toplam Alacak', value: `₺${formatCurrency(sumC)}` },
-            { label: 'Borç Bakiyesi', value: `₺${formatCurrency(sumDB)}` },
-            { label: 'Alacak Bakiyesi', value: `₺${formatCurrency(sumCB)}` },
-          ],
-          headers: [
-            { label: 'Hesap Kodu' },
-            { label: 'Hesap Adı' },
-            { label: 'Borç Toplamı', align: 'right' },
-            { label: 'Alacak Toplamı', align: 'right' },
-            { label: 'Borç Bakiyesi', align: 'right' },
-            { label: 'Alacak Bakiyesi', align: 'right' },
-          ],
-          rows: list.map((r) => [
-            r.code,
-            r.name,
-            formatCurrency(r.debit),
-            formatCurrency(r.credit),
-            r.debitBalance > 0 ? formatCurrency(r.debitBalance) : '-',
-            r.creditBalance > 0 ? formatCurrency(r.creditBalance) : '-',
-          ]),
-          footerRow: [
-            'TOPLAM',
-            `${list.length} Hesap`,
-            formatCurrency(sumD),
-            formatCurrency(sumC),
-            formatCurrency(sumDB),
-            formatCurrency(sumCB),
-          ],
-        },
+        title: `Mizan Raporu (${mizanMode === 'detail' ? 'Muavin Detay' : 'Ana Hesap'})`,
+        companyName,
+        periodText,
+        summaryCards: [
+          { label: 'Borç Toplamı', value: `₺${formatCurrency(mizanTotals.debit)}` },
+          { label: 'Alacak Toplamı', value: `₺${formatCurrency(mizanTotals.credit)}` },
+          { label: 'Bakiye Toplamı', value: `₺${formatCurrency(mizanTotals.debitBalance)}` },
+        ],
+        headers: [
+          { label: 'Kod' },
+          { label: 'Hesap Adı' },
+          { label: 'Borç Top.', align: 'right' },
+          { label: 'Alacak Top.', align: 'right' },
+          { label: 'Borç Bak.', align: 'right' },
+          { label: 'Alacak Bak.', align: 'right' },
+        ],
+        rows: mizanData.map((r) => [
+          r.code,
+          r.name,
+          formatCurrency(r.debit),
+          formatCurrency(r.credit),
+          formatCurrency(r.debitBalance),
+          formatCurrency(r.creditBalance),
+        ]),
+        footerRow: [
+          'TOPLAM',
+          `${mizanData.length} Hesap`,
+          formatCurrency(mizanTotals.debit),
+          formatCurrency(mizanTotals.credit),
+          formatCurrency(mizanTotals.debitBalance),
+          formatCurrency(mizanTotals.creditBalance),
+        ],
       };
     }
 
     if (subTab === 'muavin') {
-      const accName = accountMap[selectedMuavinCode]?.name || selectedMuavinCode;
+      const sumD = muavinRows.reduce((s, r) => s + r.debit, 0);
+      const sumC = muavinRows.reduce((s, r) => s + r.credit, 0);
+      const lastBal = muavinRows.length ? muavinRows[muavinRows.length - 1].balance : 0;
       return {
-        fileKey: `muavin-${selectedMuavinCode}`,
-        payload: {
-          title: `Muavin Defteri - ${selectedMuavinCode} ${accName}`,
-          companyName: comp,
-          periodText,
-          summaryCards: [
-            { label: 'Borç Toplamı', value: `₺${formatCurrency(muavinData.totalDebit)}` },
-            { label: 'Alacak Toplamı', value: `₺${formatCurrency(muavinData.totalCredit)}` },
-            { label: 'Güncel Bakiye', value: `₺${formatCurrency(muavinData.closingBalance)}` },
-          ],
-          headers: [
-            { label: 'Tarih' },
-            { label: 'Fiş No' },
-            { label: 'Hesap Kodu' },
-            { label: 'Açıklama' },
-            { label: 'Borç (₺)', align: 'right' },
-            { label: 'Alacak (₺)', align: 'right' },
-            { label: 'Bakiye (₺)', align: 'right' },
-          ],
-          rows: muavinData.rows.map((r) => [
-            r.date,
-            `#${r.voucherNo}`,
-            r.accountCode,
-            r.description || '',
-            r.debit > 0 ? formatCurrency(r.debit) : '',
-            r.credit > 0 ? formatCurrency(r.credit) : '',
-            formatCurrency(r.balance),
-          ]),
-          footerRow: [
-            'TOPLAM',
-            '',
-            selectedMuavinCode,
-            `${muavinData.rows.length} Hareket`,
-            formatCurrency(muavinData.totalDebit),
-            formatCurrency(muavinData.totalCredit),
-            formatCurrency(muavinData.closingBalance),
-          ],
-        },
+        title: `Muavin Ekstresi: ${selectedMuavinCode} - ${accountMap[selectedMuavinCode]?.name || ''}`,
+        companyName,
+        periodText,
+        summaryCards: [
+          { label: 'Borç Toplamı', value: `₺${formatCurrency(sumD)}` },
+          { label: 'Alacak Toplamı', value: `₺${formatCurrency(sumC)}` },
+          { label: 'Son Bakiye', value: `₺${formatCurrency(lastBal)}` },
+        ],
+        headers: [
+          { label: 'Tarih' },
+          { label: 'Fiş' },
+          { label: 'Açıklama' },
+          { label: 'Borç', align: 'right' },
+          { label: 'Alacak', align: 'right' },
+          { label: 'Bakiye', align: 'right' },
+        ],
+        rows: muavinRows.map((r) => [
+          r.date,
+          `#${r.voucherNo}`,
+          r.description,
+          formatCurrency(r.debit),
+          formatCurrency(r.credit),
+          formatCurrency(r.balance),
+        ]),
+        footerRow: ['TOPLAM', '', `${muavinRows.length} Hareket`, formatCurrency(sumD), formatCurrency(sumC), formatCurrency(lastBal)],
       };
     }
 
     if (subTab === 'bilanco') {
+      const bs = engine.balanceSheet;
       const rows = [];
       ['1', '2', '3', '4', '5'].forEach((g) => {
-        rows.push({ _section: true, _cells: [getGroupTitle(g), '', formatCurrency(engine.balanceSheet.totals[g])] });
-        (engine.balanceSheet.groups[g] || []).forEach((item) => {
-          rows.push([item.code, item.name, formatCurrency(item.amount)]);
+        rows.push({ _section: true, _cells: [getGroupTitle(g), formatCurrency(bs.totals[g])] });
+        (bs.groups[g] || []).forEach((item) => {
+          rows.push([`${item.code} - ${item.name}`, formatCurrency(item.amount)]);
         });
       });
       return {
-        fileKey: 'bilanco',
-        payload: {
-          title: 'Bilanço (Varlık ve Kaynak Tablosu)',
-          companyName: comp,
-          periodText: `Bilanço Tarihi: ${dateRange.end}`,
-          summaryCards: [
-            { label: 'Toplam Aktif', value: `₺${formatCurrency(engine.balanceSheet.totalAssets)}` },
-            { label: 'Toplam Pasif', value: `₺${formatCurrency(engine.balanceSheet.totalLiabilitiesAndEquity)}` },
-            { label: 'Öz Kaynaklar (Net Varlık)', value: `₺${formatCurrency(engine.balanceSheet.netWorth)}` },
-          ],
-          headers: [
-            { label: 'Hesap Kodu' },
-            { label: 'Hesap Adı' },
-            { label: 'Tutar (₺)', align: 'right' },
-          ],
-          rows,
-          footerRow: [
-            'DENGE',
-            `Aktif: ₺${formatCurrency(engine.balanceSheet.totalAssets)} | Pasif: ₺${formatCurrency(engine.balanceSheet.totalLiabilitiesAndEquity)}`,
-            Math.abs(engine.balanceSheet.totalAssets - engine.balanceSheet.totalLiabilitiesAndEquity) < 0.01 ? 'DENK ✓' : 'FARK VAR',
-          ],
-        },
+        title: 'Bilanço Tablosu',
+        companyName,
+        periodText: `${dateRange.end} itibarıyla`,
+        summaryCards: [
+          { label: 'Toplam Aktif', value: `₺${formatCurrency(bs.totalAssets)}` },
+          { label: 'Toplam Pasif', value: `₺${formatCurrency(bs.totalLiabilitiesAndEquity)}` },
+          { label: 'Öz Kaynaklar', value: `₺${formatCurrency(bs.netWorth)}` },
+        ],
+        headers: [{ label: 'Bilanço Kalemi' }, { label: 'Tutar (₺)', align: 'right' }],
+        rows,
+        footerRow: ['AKTİF / PASİF TOPLAMI', formatCurrency(bs.totalAssets)],
       };
     }
 
     if (subTab === 'gelir') {
       const inc = engine.incomeStatement;
       const rows = [
-        { _section: true, _cells: ['GELİRLER (6xx)', '', formatCurrency(inc.totalRevenue)] },
-        ...inc.revenues.map((x) => [x.code, x.name, formatCurrency(x.amount)]),
-        { _section: true, _cells: ['FAALİYET & YAŞAM GİDERLERİ (770 → 632)', '', formatCurrency(-inc.totalOperatingExp)] },
-        ...inc.operatingExpenses.map((x) => [x.code, x.name, formatCurrency(-x.amount)]),
-        { _section: true, _cells: ['FİNANSMAN GİDERLERİ (780 → 660)', '', formatCurrency(-inc.totalFinanceExp)] },
-        ...inc.financeExpenses.map((x) => [x.code, x.name, formatCurrency(-x.amount)]),
+        { _section: true, _cells: ['GELİRLER (6xx)', formatCurrency(inc.totalRevenue)] },
+        ...inc.revenues.map((r) => [`${r.code} - ${r.name}`, formatCurrency(r.amount)]),
+        { _section: true, _cells: ['FAALİYET / YAŞAM GİDERLERİ (-)', formatCurrency(-inc.totalOperatingExp)] },
+        ...inc.operatingExpenses.map((r) => [`${r.code} - ${r.name}`, formatCurrency(-r.amount)]),
+        { _section: true, _cells: ['FİNANSMAN GİDERLERİ (-)', formatCurrency(-inc.totalFinanceExp)] },
+        ...inc.financeExpenses.map((r) => [`${r.code} - ${r.name}`, formatCurrency(-r.amount)]),
       ];
       return {
-        fileKey: 'gelir-tablosu',
-        payload: {
-          title: 'Gelir Tablosu (7xx Yansıtmalı)',
-          companyName: comp,
-          periodText,
-          summaryCards: [
-            { label: 'Toplam Gelir', value: `₺${formatCurrency(inc.totalRevenue)}` },
-            { label: 'Toplam Gider', value: `₺${formatCurrency(inc.totalOperatingExp + inc.totalFinanceExp)}` },
-            { label: 'Dönem Net Kârı / Zararı', value: `₺${formatCurrency(inc.netProfit)}` },
-          ],
-          headers: [
-            { label: 'Hesap Kodu' },
-            { label: 'Kalem Adı' },
-            { label: 'Tutar (₺)', align: 'right' },
-          ],
-          rows,
-          footerRow: ['NET SONUÇ', 'Dönem Net Kârı / Zararı', formatCurrency(inc.netProfit)],
-        },
+        title: 'Gelir Tablosu',
+        companyName,
+        periodText,
+        summaryCards: [
+          { label: 'Toplam Gelir', value: `₺${formatCurrency(inc.totalRevenue)}` },
+          { label: 'Toplam Gider', value: `₺${formatCurrency(inc.totalOperatingExp + inc.totalFinanceExp)}` },
+          { label: 'Dönem Net Kârı', value: `₺${formatCurrency(inc.netProfit)}` },
+        ],
+        headers: [{ label: 'Kalem' }, { label: 'Tutar (₺)', align: 'right' }],
+        rows,
+        footerRow: ['DÖNEM NET KÂRI / ZARARI', formatCurrency(inc.netProfit)],
       };
     }
 
     if (subTab === 'nakit') {
       const cf = engine.cashFlow;
+      const fc = engine.cashFlowForecast;
       const rows = [
-        { _section: true, _cells: ['1. İŞLETME / GÜNLÜK YAŞAM NAKİT AKIŞI', '', formatCurrency(cf.operatingTotal)] },
-        ...cf.operatingList.map((x) => [x.code, x.name, formatCurrency(x.amount)]),
-        { _section: true, _cells: ['2. YATIRIM FAALİYETLERİ NAKİT AKIŞI', '', formatCurrency(cf.investingTotal)] },
-        ...cf.investingList.map((x) => [x.code, x.name, formatCurrency(x.amount)]),
-        { _section: true, _cells: ['3. FİNANSMAN FAALİYETLERİ NAKİT AKIŞI', '', formatCurrency(cf.financingTotal)] },
-        ...cf.financingList.map((x) => [x.code, x.name, formatCurrency(x.amount)]),
+        { _section: true, _cells: ['İŞLETME / GÜNLÜK YAŞAM NAKİT AKIŞI', formatCurrency(cf.operatingTotal)] },
+        ...cf.operatingList.map((r) => [`${r.code} - ${r.name}`, formatCurrency(r.amount)]),
+        { _section: true, _cells: ['YATIRIM NAKİT AKIŞI', formatCurrency(cf.investingTotal)] },
+        ...cf.investingList.map((r) => [`${r.code} - ${r.name}`, formatCurrency(r.amount)]),
+        { _section: true, _cells: ['FİNANSMAN NAKİT AKIŞI', formatCurrency(cf.financingTotal)] },
+        ...cf.financingList.map((r) => [`${r.code} - ${r.name}`, formatCurrency(r.amount)]),
+        { _section: true, _cells: ['CASH FLOW FORECAST (BEKLEYEN ÇEK & VADE PROJEKSİYONU)', formatCurrency(fc.fullProjectedCash)] },
+        ['Mevcut Gerçekleşen Nakit (100 + 102)', formatCurrency(fc.currentCash)],
+        ['(+) 101 Alınan Çekler (Tahsil Edilecek)', formatCurrency(fc.portfoyCekTotal)],
+        ['(-) 103 Verilen Çekler (Ödenecek)', formatCurrency(-fc.verilenCekTotal)],
+        ['= Çek Sonrası Serbest Nakit', formatCurrency(fc.netCashAfterChecks)],
+        ['(+) 120 Alıcılar (Bekleyen Alacaklar)', formatCurrency(fc.totalAlicilar)],
+        ['(-) 320 Satıcılar (Bekleyen Borçlar)', formatCurrency(-fc.totalSaticilar)],
+        ['(-) 309 Kredi Kartı Borçları', formatCurrency(-fc.currentCardDebt)],
       ];
       return {
-        fileKey: 'nakit-akis',
-        payload: {
-          title: 'Nakit Akış Tablosu (100 + 102)',
-          companyName: comp,
-          periodText,
-          summaryCards: [
-            { label: 'Dönem Başı Nakit', value: `₺${formatCurrency(cf.openingCash)}` },
-            { label: 'Net Nakit Değişimi', value: `₺${formatCurrency(cf.netCashChange)}` },
-            { label: 'Dönem Sonu Nakit', value: `₺${formatCurrency(cf.closingCash)}` },
-          ],
-          headers: [
-            { label: 'Karşı Hesap' },
-            { label: 'Açıklama / Hesap Adı' },
-            { label: 'Nakit Etkisi (₺)', align: 'right' },
-          ],
-          rows,
-          footerRow: ['DÖNEM SONU', 'Kasa + Banka Toplamı', formatCurrency(cf.closingCash)],
-        },
+        title: 'Nakit Akış Tablosu & Cash Flow Forecast',
+        companyName,
+        periodText,
+        summaryCards: [
+          { label: 'Dönem Sonu Nakit', value: `₺${formatCurrency(cf.closingCash)}` },
+          { label: 'Çek Sonrası Nakit', value: `₺${formatCurrency(fc.netCashAfterChecks)}` },
+          { label: 'Tam Projeksiyon', value: `₺${formatCurrency(fc.fullProjectedCash)}` },
+        ],
+        headers: [{ label: 'Nakit Akış / Forecast Kalemi' }, { label: 'Tutar (₺)', align: 'right' }],
+        rows,
+        footerRow: ['TAHMİNİ SERBEST NAKİT (FORECAST)', formatCurrency(fc.fullProjectedCash)],
       };
     }
 
     if (subTab === 'cari') {
+      const c = engine.cariSummary;
       const rows = [
-        { _section: true, _cells: ['120 ALICILAR (MÜŞTERİLER)', '', '', '', formatCurrency(engine.cariSummary.totalAlicilar)] },
-        ...engine.cariSummary.alicilar.map((c) => [c.code, c.name, formatCurrency(c.debit), formatCurrency(c.credit), formatCurrency(c.balance)]),
-        { _section: true, _cells: ['320 SATICILAR (TEDARİKÇİLER)', '', '', '', formatCurrency(engine.cariSummary.totalSaticilar)] },
-        ...engine.cariSummary.saticilar.map((c) => [c.code, c.name, formatCurrency(c.debit), formatCurrency(c.credit), formatCurrency(c.balance)]),
+        { _section: true, _cells: ['120 ALICILAR (MÜŞTERİLER)', '', formatCurrency(c.totalAlicilar)] },
+        ...c.alicilar.map((x) => [x.code, x.name, formatCurrency(x.balance)]),
+        { _section: true, _cells: ['320 SATICILAR (TEDARİKÇİLER)', '', formatCurrency(c.totalSaticilar)] },
+        ...c.saticilar.map((x) => [x.code, x.name, formatCurrency(x.balance)]),
       ];
       return {
-        fileKey: 'cari-hesaplar',
-        payload: {
-          title: 'Cari Hesaplar Raporu (120 Alıcılar & 320 Satıcılar)',
-          companyName: comp,
-          periodText: `Bakiye Tarihi: ${dateRange.end}`,
-          summaryCards: [
-            { label: '120 Alıcılar Toplam', value: `₺${formatCurrency(engine.cariSummary.totalAlicilar)}` },
-            { label: '320 Satıcılar Toplam', value: `₺${formatCurrency(engine.cariSummary.totalSaticilar)}` },
-          ],
-          headers: [
-            { label: 'Cari Kodu' },
-            { label: 'Ünvan / Hesap Adı' },
-            { label: 'Borç (₺)', align: 'right' },
-            { label: 'Alacak (₺)', align: 'right' },
-            { label: 'Net Bakiye (₺)', align: 'right' },
-          ],
-          rows,
-        },
+        title: 'Cari Hesaplar Raporu (120 & 320)',
+        companyName,
+        periodText,
+        headers: [{ label: 'Kod' }, { label: 'Cari Ünvan' }, { label: 'Bakiye (₺)', align: 'right' }],
+        rows,
       };
     }
 
     if (subTab === 'vade') {
       return {
-        fileKey: 'vade-takibi',
-        payload: {
-          title: 'Vade Takip Raporu (1-2-3-4 Hesapları)',
-          companyName: comp,
-          periodText,
-          summaryCards: [
-            { label: 'Toplam Vadeli Kayıt', value: String(engine.dueItems.length) },
-            { label: 'Geciken', value: String(engine.dueItems.filter((i) => i.status === 'gecikmis').length) },
-          ],
-          headers: [
-            { label: 'Vade Tarihi' },
-            { label: 'Fiş No' },
-            { label: 'Hesap Kodu' },
-            { label: 'Hesap Adı' },
-            { label: 'Açıklama' },
-            { label: 'Durum' },
-            { label: 'Tutar (₺)', align: 'right' },
-          ],
-          rows: engine.dueItems.map((i) => [
-            i.dueDate,
-            `#${i.voucherNo}`,
-            i.accountCode,
-            i.accountName,
-            i.description || '',
-            i.daysLeft < 0 ? `${Math.abs(i.daysLeft)} gün gecikti` : i.daysLeft === 0 ? 'Bugün' : `${i.daysLeft} gün kaldı`,
-            formatCurrency(i.amount),
-          ]),
-        },
+        title: 'Vade Takip Listesi',
+        companyName,
+        periodText,
+        headers: [
+          { label: 'Vade' },
+          { label: 'Hesap' },
+          { label: 'Açıklama' },
+          { label: 'Tutar (₺)', align: 'right' },
+        ],
+        rows: engine.dueItems.map((d) => [
+          d.dueDate,
+          `${d.accountCode} ${d.accountName}`,
+          d.description,
+          formatCurrency(d.amount),
+        ]),
       };
     }
 
     if (subTab === 'cek') {
       return {
-        fileKey: 'cek-takibi',
-        payload: {
-          title: 'Çek Portföyü & Verilen Çekler Raporu (101 & 103)',
-          companyName: comp,
-          periodText,
-          summaryCards: [
-            { label: '101 Portföydeki Çekler', value: `₺${formatCurrency(engine.checkSummary.portfoyCekTotal)}` },
-            { label: '103 Verilen Çekler', value: `₺${formatCurrency(engine.checkSummary.verilenCekTotal)}` },
-          ],
-          headers: [
-            { label: 'Tür' },
-            { label: 'Çek Seri/No' },
-            { label: 'Banka / Keşideci' },
-            { label: 'Vade Tarihi' },
-            { label: 'Fiş No' },
-            { label: 'Tutar (₺)', align: 'right' },
-          ],
-          rows: engine.checkSummary.items.map((c) => [
-            c.checkType === 'alinan' ? '101 Alınan Çek' : '103 Verilen Çek',
-            c.checkNo,
-            c.checkBank,
-            c.dueDate || '-',
-            `#${c.voucherNo}`,
-            formatCurrency(c.amount),
-          ]),
-        },
-      };
-    }
-
-    if (subTab === 'stok') {
-      const val = engine.inventoryValuation;
-      return {
-        fileKey: 'stok-envanter',
-        payload: {
-          title: `Stok Envanter & SMM Raporu (${val.method})`,
-          companyName: comp,
-          periodText,
-          summaryCards: [
-            { label: 'Envanter Değeri', value: `₺${formatCurrency(val.totalInventoryValue)}` },
-            { label: 'Toplam SMM', value: `₺${formatCurrency(val.totalCogs)}` },
-            { label: 'Brüt Satış Kârı', value: `₺${formatCurrency(val.totalGrossProfit)}` },
-          ],
-          headers: [
-            { label: 'Stok Kodu' },
-            { label: 'Stok Adı' },
-            { label: 'Miktar' },
-            { label: 'Birim Maliyet (₺)', align: 'right' },
-            { label: 'Envanter Değeri (₺)', align: 'right' },
-            { label: 'Toplam SMM (₺)', align: 'right' },
-          ],
-          rows: val.itemList.map((it) => [
-            it.code,
-            it.name,
-            `${it.currentQty.toFixed(2)} ${it.unit}`,
-            formatCurrency(it.unitCost),
-            formatCurrency(it.totalValue),
-            formatCurrency(it.totalCogs),
-          ]),
-          footerRow: [
-            'TOPLAM',
-            `${val.itemList.length} Kalem`,
-            '',
-            '',
-            formatCurrency(val.totalInventoryValue),
-            formatCurrency(val.totalCogs),
-          ],
-        },
-      };
-    }
-
-    if (subTab === 'analiz') {
-      const bs = engine.balanceSheet;
-      const inc = engine.incomeStatement;
-      const donen = bs.totals['1'] || 0;
-      const kvb = bs.totals['3'] || 0;
-      const uvb = bs.totals['4'] || 0;
-      const oz = bs.totals['5'] || 0;
-      const aktif = bs.totalAssets || 0;
-      const borc = kvb + uvb;
-      const cariOran = kvb > 0 ? donen / kvb : donen > 0 ? 9.99 : 0;
-      const nakitOran = kvb > 0 ? engine.currentCash / kvb : engine.currentCash > 0 ? 9.99 : 0;
-      const kaldirac = aktif > 0 ? (borc / aktif) * 100 : 0;
-      const ozOran = aktif > 0 ? (oz / aktif) * 100 : 0;
-      const netMarj = inc.totalRevenue > 0 ? (inc.netProfit / inc.totalRevenue) * 100 : 0;
-
-      return {
-        fileKey: 'mali-analiz',
-        payload: {
-          title: 'Mali Tablo & Oran Analizi Raporu',
-          companyName: comp,
-          periodText,
-          summaryCards: [
-            { label: 'Cari Oran', value: cariOran.toFixed(2) },
-            { label: 'Öz Kaynak Oranı', value: `%${ozOran.toFixed(1)}` },
-            { label: 'Net Kâr Marjı', value: `%${netMarj.toFixed(1)}` },
-          ],
-          headers: [
-            { label: 'Oran / Gösterge' },
-            { label: 'Değer', align: 'right' },
-            { label: 'Referans / Hedef' },
-          ],
-          rows: [
-            ['Cari Oran (Dönen Varlık / K.V. Borç)', cariOran.toFixed(2), 'İdeal ≥ 1.50'],
-            ['Nakit Oran (Nakit / K.V. Borç)', nakitOran.toFixed(2), 'İdeal ≥ 0.20'],
-            ['Finansal Kaldıraç (Toplam Borç / Aktif)', `%${kaldirac.toFixed(1)}`, 'İdeal ≤ %50'],
-            ['Öz Kaynak Oranı (Öz Kaynak / Aktif)', `%${ozOran.toFixed(1)}`, 'İdeal ≥ %50'],
-            ['Net Kâr Marjı (Net Kâr / Gelir)', `%${netMarj.toFixed(1)}`, 'Pozitif & Yüksek'],
-          ],
-        },
-      };
-    }
-
-    // Grafikler ve Dönem Sonu için özet Mizan/Gelir dökümü
-    return {
-      fileKey: `rapor-${subTab}`,
-      payload: {
-        title: subTab === 'grafik' ? 'Grafik Raporları Veri Özeti' : 'Dönem Sonu & KDV Özet Raporu',
-        companyName: comp,
+        title: 'Çek Takip Raporu (101 & 103)',
+        companyName,
         periodText,
-        summaryCards: [
-          { label: 'Toplam Gelir', value: `₺${formatCurrency(engine.incomeStatement.totalRevenue)}` },
-          { label: 'Toplam Gider', value: `₺${formatCurrency(engine.incomeStatement.totalOperatingExp + engine.incomeStatement.totalFinanceExp)}` },
-          { label: 'Tahmini KDV', value: `₺${formatCurrency(engine.kdvSummary.tahminiOdenecekKdv)}` },
-        ],
         headers: [
-          { label: 'Hesap Kodu' },
-          { label: 'Hesap Adı' },
-          { label: 'Borç Bakiyesi', align: 'right' },
-          { label: 'Alacak Bakiyesi', align: 'right' },
+          { label: 'Tür' },
+          { label: 'Vade' },
+          { label: 'Çek No / Banka' },
+          { label: 'Tutar (₺)', align: 'right' },
         ],
-        rows: engine.mizanDetail.map((r) => [
-          r.code,
-          r.name,
-          r.debitBalance > 0 ? formatCurrency(r.debitBalance) : '-',
-          r.creditBalance > 0 ? formatCurrency(r.creditBalance) : '-',
+        rows: engine.checkSummary.items.map((c) => [
+          c.checkType === 'alinan' ? '101 Alınan' : '103 Verilen',
+          c.dueDate || '-',
+          `${c.checkNo} (${c.checkBank})`,
+          formatCurrency(c.amount),
         ]),
-      },
+      };
+    }
+
+    return {
+      title: `Defterify Raporu (${subTab.toUpperCase()})`,
+      companyName,
+      periodText,
+      headers: [{ label: 'Hesap' }, { label: 'Borç', align: 'right' }, { label: 'Alacak', align: 'right' }],
+      rows: mizanData.map((r) => [`${r.code} - ${r.name}`, formatCurrency(r.debit), formatCurrency(r.credit)]),
     };
   };
 
+  const handleDownloadMuavinCsv = () => {
+    const csvRows = [
+      ['Tarih', 'Fiş No', 'Açıklama', 'Borç', 'Alacak', 'Bakiye'],
+      ...muavinRows.map((r) => [
+        r.date,
+        `#${r.voucherNo}`,
+        `"${(r.description || '').replace(/"/g, '""')}"`,
+        r.debit.toFixed(2),
+        r.credit.toFixed(2),
+        r.balance.toFixed(2),
+      ]),
+    ];
+    const blob = new Blob(['\uFEFF' + csvRows.map((x) => x.join(';')).join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `muavin-${selectedMuavinCode}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`${selectedMuavinCode} Muavin CSV indirildi.`);
+  };
+
+  const filteredDueItems = useMemo(() => {
+    if (vadeFilter === 'tumu') return engine.dueItems;
+    if (vadeFilter === 'gecikmis') return engine.dueItems.filter((d) => d.status === 'gecikmis');
+    if (vadeFilter === 'yaklasan')
+      return engine.dueItems.filter((d) => d.status === 'bugun' || d.status === 'yaklasan');
+    return engine.dueItems.filter((d) => d.status === 'ileri');
+  }, [engine.dueItems, vadeFilter]);
+
   return (
     <div className="p-4 space-y-3.5">
-      {/* Alt Sekmeler */}
-      <div className="flex gap-1 bg-slate-200/70 p-1 rounded-xl overflow-x-auto">
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
         {tabs.map((t) => (
           <button
             key={t.id}
             onClick={() => setSubTab(t.id)}
-            className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold whitespace-nowrap transition ${
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition shrink-0 ${
               subTab === t.id
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-white border border-slate-200 text-slate-600'
             }`}
           >
             {t.label}
@@ -4525,194 +5633,205 @@ function ReportsView({
         ))}
       </div>
 
-      {/* Tarih Filtresi */}
-      <div className="bg-white rounded-xl p-2.5 border border-slate-200/80 grid grid-cols-2 gap-2">
+      <div className="bg-white rounded-2xl p-2.5 border border-slate-200/80 grid grid-cols-2 gap-2">
         <div>
-          <label className="block text-[10px] font-semibold text-slate-400">
-            {subTab === 'bilanco' ? 'Dönem Başlangıcı' : 'Başlangıç'}
-          </label>
+          <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Başlangıç</label>
           <input
             type="date"
             value={dateRange.start}
-            disabled={subTab === 'bilanco'}
             onChange={(e) => setDateRange((p) => ({ ...p, start: e.target.value }))}
-            className="w-full text-xs font-semibold text-slate-700 bg-transparent focus:outline-none disabled:opacity-40"
+            className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-bold"
           />
         </div>
-        <div className="border-l border-slate-100 pl-2">
-          <label className="block text-[10px] font-semibold text-slate-400">
-            {subTab === 'bilanco' ? 'Bilanço Tarihi' : 'Bitiş'}
-          </label>
+        <div>
+          <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Bitiş</label>
           <input
             type="date"
             value={dateRange.end}
             onChange={(e) => setDateRange((p) => ({ ...p, end: e.target.value }))}
-            className="w-full text-xs font-semibold text-slate-700 bg-transparent focus:outline-none"
+            className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-bold"
           />
         </div>
       </div>
 
-      {/* Ortak Yazdır / PDF Oluştur / Excel (.xls) Çubuğu */}
       <div className="grid grid-cols-3 gap-1.5">
         <button
-          onClick={() => {
-            const { fileKey, payload } = buildActiveReportExportPayload();
-            onOpenPrintPreview(payload, fileKey);
-          }}
-          className="py-2 px-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-slate-400 text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition shadow-sm"
+          onClick={() => onOpenPrintPreview(buildCurrentReportPayload(), `rapor-${subTab}`)}
+          className="py-2 px-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center gap-1 shadow-sm"
         >
-          <Printer className="w-3.5 h-3.5 text-slate-600" />
-          <span>Yazdır</span>
+          <Printer className="w-3.5 h-3.5" />
+          <span>Çıktı Al</span>
         </button>
         <button
-          onClick={() => {
-            const { fileKey, payload } = buildActiveReportExportPayload();
-            generateAndDownloadPdf(payload, fileKey, showToast);
-          }}
-          className="py-2 px-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition shadow-sm"
+          onClick={() => generateAndDownloadPdf(buildCurrentReportPayload(), `rapor-${subTab}`, showToast)}
+          className="py-2 px-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold flex items-center justify-center gap-1 shadow-sm"
         >
-          <FileText className="w-3.5 h-3.5 text-rose-600" />
+          <FileText className="w-3.5 h-3.5" />
           <span>PDF Oluştur</span>
         </button>
         <button
-          onClick={() => {
-            const { fileKey, payload } = buildActiveReportExportPayload();
-            exportTableToExcel(payload, fileKey, showToast);
-          }}
-          className="py-2 px-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition shadow-sm"
+          onClick={() => exportTableToExcel(buildCurrentReportPayload(), `rapor-${subTab}`, showToast)}
+          className="py-2 px-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold flex items-center justify-center gap-1 shadow-sm"
         >
-          <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+          <FileSpreadsheet className="w-3.5 h-3.5" />
           <span>Excel (.xls)</span>
         </button>
       </div>
 
-      {/* ==================== MİZAN ==================== */}
       {subTab === 'mizan' && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex bg-white border border-slate-200 rounded-lg p-0.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex bg-slate-200/70 p-0.5 rounded-xl">
               <button
                 onClick={() => setMizanMode('detail')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${
-                  mizanMode === 'detail' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${
+                  mizanMode === 'detail' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                 }`}
               >
                 Muavin Detay
               </button>
               <button
                 onClick={() => setMizanMode('main')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${
-                  mizanMode === 'main' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${
+                  mizanMode === 'main' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                 }`}
               >
                 Ana Hesap (3 Hane)
               </button>
             </div>
-            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg">
-              Satıra tıkla → Muavin
-            </span>
+            <button
+              onClick={() => setShowMizanPaste((p) => !p)}
+              className="px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold"
+            >
+              Excel Mizan Yapıştır
+            </button>
           </div>
 
-          {(() => {
-            const list = mizanMode === 'detail' ? engine.mizanDetail : engine.mizanMain;
-            const sumD = list.reduce((s, r) => s + r.debit, 0);
-            const sumC = list.reduce((s, r) => s + r.credit, 0);
-            const sumDB = list.reduce((s, r) => s + r.debitBalance, 0);
-            const sumCB = list.reduce((s, r) => s + r.creditBalance, 0);
-
-            return (
-              <>
-                <div className="space-y-2">
-                  {list.length === 0 ? (
-                    <div className="bg-white rounded-xl p-6 text-center text-xs text-slate-400 border border-dashed border-slate-300">
-                      Seçili tarih aralığında hareket yok.
-                    </div>
-                  ) : (
-                    list.map((row) => (
-                      <div
-                        key={row.code}
-                        onClick={() => onOpenMuavin(row.code)}
-                        className="bg-white rounded-xl p-3 border border-slate-200/80 hover:border-emerald-400 cursor-pointer transition space-y-2"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
-                              {row.code}
-                            </span>
-                            <span className="text-xs font-bold text-slate-800 truncate">
-                              {row.name}
-                            </span>
-                          </div>
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 text-[11px] pt-1.5 border-t border-slate-100">
-                          <div className="flex justify-between">
-                            <span className="text-slate-400">Borç Top:</span>
-                            <span className="font-semibold tabular-nums">{formatCurrency(row.debit)}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-400">Alacak Top:</span>
-                            <span className="font-semibold tabular-nums">{formatCurrency(row.credit)}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-indigo-500 font-medium">Borç Bak:</span>
-                            <span className="font-bold text-indigo-700 tabular-nums">
-                              {row.debitBalance > 0 ? formatCurrency(row.debitBalance) : '-'}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-emerald-600 font-medium">Alacak Bak:</span>
-                            <span className="font-bold text-emerald-700 tabular-nums">
-                              {row.creditBalance > 0 ? formatCurrency(row.creditBalance) : '-'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
+          {showMizanPaste && (
+            <div className="bg-white rounded-2xl p-3.5 border border-indigo-200 space-y-2.5 shadow-sm">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-indigo-950">Excel'den Mizan / Açılış Fişi Yapıştır</p>
+                <button onClick={() => setShowMizanPaste(false)} className="text-slate-400">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-500">
+                Excel'den 4 veya 6 sütunlu (Kod, Hesap Adı, Borç, Alacak...) mizanı kopyalayıp aşağıya yapıştırın.
+              </p>
+              <textarea
+                rows={4}
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                placeholder={'100.01\tTL Kasa\t15000\t0\n500.01\tSermaye\t0\t15000'}
+                className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-mono"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="date"
+                  value={pasteDate}
+                  onChange={(e) => setPasteDate(e.target.value)}
+                  className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                />
+                <select
+                  value={pasteType}
+                  onChange={(e) => setPasteType(e.target.value)}
+                  className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                >
+                  <option value="Açılış">Açılış Fişi Oluştur</option>
+                  <option value="Mahsup">Mizan Fişi (Mahsup)</option>
+                </select>
+              </div>
+              {parsedMizanPaste.length > 0 && (
+                <div className="text-[10px] bg-indigo-50 text-indigo-900 p-2 rounded-xl flex justify-between font-bold">
+                  <span>{parsedMizanPaste.length} hesap okundu</span>
+                  <span>
+                    B: ₺{formatCurrency(parsedMizanPaste.reduce((s, x) => s + x.debit, 0))} / A: ₺
+                    {formatCurrency(parsedMizanPaste.reduce((s, x) => s + x.credit, 0))}
+                  </span>
                 </div>
+              )}
+              <button
+                onClick={() => {
+                  if (
+                    onImportMizanPaste &&
+                    onImportMizanPaste({
+                      rows: parsedMizanPaste,
+                      voucherDate: pasteDate,
+                      voucherType: pasteType,
+                      description: `Excel Mizan Aktarımı (${pasteType})`,
+                    })
+                  ) {
+                    setPasteText('');
+                    setShowMizanPaste(false);
+                  }
+                }}
+                className="w-full py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold"
+              >
+                Deftere Aktar ({pasteType})
+              </button>
+            </div>
+          )}
 
-                {/* Mizan Genel Toplam */}
-                <div className="bg-slate-900 text-white rounded-2xl p-3.5 space-y-1.5 text-xs">
-                  <div className="flex justify-between items-center pb-1.5 border-b border-white/10">
-                    <span className="font-bold">MİZAN TOPLAMI</span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
-                      {Math.abs(sumD - sumC) < 0.01 ? 'DENK ✓' : 'FARK VAR'}
+          <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+            {mizanData.length === 0 ? (
+              <p className="p-6 text-center text-xs text-slate-400">Bu tarih aralığında hareket yok.</p>
+            ) : (
+              mizanData.map((row) => (
+                <div
+                  key={row.code}
+                  onClick={() => onOpenMuavin(row.code)}
+                  className="p-3 hover:bg-slate-50 cursor-pointer space-y-1"
+                >
+                  <div className="flex justify-between items-center text-xs">
+                    <div className="min-w-0 pr-2">
+                      <span className="font-mono font-bold text-indigo-700 mr-1.5">{row.code}</span>
+                      <span className="font-semibold text-slate-800">{row.name}</span>
+                    </div>
+                    <span
+                      className={`font-extrabold tabular-nums shrink-0 ${
+                        row.debitBalance > 0 ? 'text-emerald-700' : 'text-rose-600'
+                      }`}
+                    >
+                      {row.debitBalance > 0
+                        ? `B: ₺${formatCurrency(row.debitBalance)}`
+                        : row.creditBalance > 0
+                        ? `A: ₺${formatCurrency(row.creditBalance)}`
+                        : '₺0,00'}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 text-[11px]">
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Top. Borç:</span>
-                      <span className="font-bold tabular-nums">{formatCurrency(sumD)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Top. Alacak:</span>
-                      <span className="font-bold tabular-nums">{formatCurrency(sumC)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Borç Bak.:</span>
-                      <span className="font-bold text-indigo-300 tabular-nums">{formatCurrency(sumDB)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Alacak Bak.:</span>
-                      <span className="font-bold text-emerald-300 tabular-nums">{formatCurrency(sumCB)}</span>
-                    </div>
+                  <div className="flex justify-between text-[10px] text-slate-400 tabular-nums">
+                    <span>Borç Top: ₺{formatCurrency(row.debit)}</span>
+                    <span>Alacak Top: ₺{formatCurrency(row.credit)}</span>
                   </div>
                 </div>
-              </>
-            );
-          })()}
+              ))
+            )}
+          </div>
+
+          <div className="bg-slate-900 text-white rounded-2xl p-3.5 text-xs space-y-1">
+            <div className="flex justify-between">
+              <span className="text-slate-400">Toplam Borç / Alacak:</span>
+              <span className="font-bold tabular-nums">
+                ₺{formatCurrency(mizanTotals.debit)} / ₺{formatCurrency(mizanTotals.credit)}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-400">Mizan Dengesi:</span>
+              <span className="text-emerald-400 font-extrabold">
+                {Math.abs(mizanTotals.debit - mizanTotals.credit) < 0.01 ? 'DENK ✓' : 'FARK VAR!'}
+              </span>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* ==================== MUAVİN (HESAP EKSTRESİ) ==================== */}
       {subTab === 'muavin' && (
         <div className="space-y-3">
           <div className="flex gap-2">
             <select
               value={selectedMuavinCode}
               onChange={(e) => setSelectedMuavinCode(e.target.value)}
-              className="flex-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="flex-1 px-2.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold font-mono"
             >
               {accounts.map((a) => (
                 <option key={a.code} value={a.code}>
@@ -4721,79 +5840,35 @@ function ReportsView({
               ))}
             </select>
             <button
-              onClick={handleExportMuavinCSV}
-              className="px-3 py-2 bg-slate-900 text-white rounded-xl text-xs font-semibold flex items-center gap-1 shrink-0"
-              title="CSV İndir"
+              onClick={handleDownloadMuavinCsv}
+              className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>CSV</span>
+              CSV
             </button>
           </div>
 
-          {/* Muavin Özet */}
-          <div className="bg-slate-900 text-white rounded-2xl p-3.5 grid grid-cols-3 gap-2 text-center">
-            <div>
-              <p className="text-[10px] text-slate-400">Borç Top.</p>
-              <p className="text-xs font-bold tabular-nums">{formatCurrency(muavinData.totalDebit)}</p>
-            </div>
-            <div>
-              <p className="text-[10px] text-slate-400">Alacak Top.</p>
-              <p className="text-xs font-bold tabular-nums">{formatCurrency(muavinData.totalCredit)}</p>
-            </div>
-            <div>
-              <p className="text-[10px] text-slate-400">Güncel Bakiye</p>
-              <p className="text-xs font-extrabold text-emerald-400 tabular-nums">
-                {formatCurrency(Math.abs(muavinData.closingBalance))}{' '}
-                <span className="text-[9px]">
-                  {muavinData.closingBalance >= 0
-                    ? muavinData.isDebitNature
-                      ? '(B)'
-                      : '(A)'
-                    : muavinData.isDebitNature
-                    ? '(A)'
-                    : '(B)'}
-                </span>
-              </p>
-            </div>
-          </div>
-
-          {Math.abs(muavinData.openingBalance) > 0.001 && (
-            <div className="bg-slate-100 rounded-xl px-3 py-2 flex justify-between text-xs font-semibold text-slate-600">
-              <span>Dönem Öncesi Devir</span>
-              <span className="tabular-nums">₺{formatCurrency(muavinData.openingBalance)}</span>
-            </div>
-          )}
-
-          {/* Hareket Satırları */}
-          <div className="space-y-2">
-            {muavinData.rows.length === 0 ? (
-              <div className="bg-white rounded-xl p-6 text-center text-xs text-slate-400 border border-dashed border-slate-300">
-                Bu hesapta seçili tarih aralığında hareket bulunmuyor.
-              </div>
+          <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+            {muavinRows.length === 0 ? (
+              <p className="p-6 text-center text-xs text-slate-400">Bu hesapta hareket bulunmuyor.</p>
             ) : (
-              muavinData.rows.map((r) => (
-                <div
-                  key={r.id}
-                  className="bg-white rounded-xl p-3 border border-slate-200/80 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between text-[11px]">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-slate-700">{r.date}</span>
-                      <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded font-semibold">
-                        Fiş #{r.voucherNo}
-                      </span>
-                    </div>
-                    <span className="font-bold text-slate-900 tabular-nums">
+              muavinRows.map((r) => (
+                <div key={r.id} className="p-3 space-y-1 text-xs">
+                  <div className="flex justify-between text-[10px] text-slate-400">
+                    <span className="font-mono">
+                      {r.date} • Fiş #{r.voucherNo}
+                    </span>
+                    <span className="font-bold text-slate-700 tabular-nums">
                       Bak: ₺{formatCurrency(r.balance)}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-700">{r.description}</p>
-                  <div className="flex justify-between text-[11px] pt-1 border-t border-slate-100">
-                    <span className="text-indigo-600 font-semibold tabular-nums">
-                      Borç: {r.debit > 0 ? `₺${formatCurrency(r.debit)}` : '-'}
-                    </span>
-                    <span className="text-emerald-700 font-semibold tabular-nums">
-                      Alacak: {r.credit > 0 ? `₺${formatCurrency(r.credit)}` : '-'}
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-slate-800 truncate">{r.description}</span>
+                    <span
+                      className={`font-bold tabular-nums shrink-0 ${
+                        r.debit > 0 ? 'text-emerald-700' : 'text-rose-600'
+                      }`}
+                    >
+                      {r.debit > 0 ? `+₺${formatCurrency(r.debit)}` : `-₺${formatCurrency(r.credit)}`}
                     </span>
                   </div>
                 </div>
@@ -4803,62 +5878,52 @@ function ReportsView({
         </div>
       )}
 
-      {/* ==================== BİLANÇO ==================== */}
       {subTab === 'bilanco' && (
         <div className="space-y-3">
-          {/* Üst Denge Şeridi */}
-          <div className="bg-slate-900 text-white rounded-2xl p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold">BİLANÇO DENGESİ</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+          <div className="bg-slate-900 text-white rounded-2xl p-3.5 grid grid-cols-3 gap-2 text-center">
+            <div>
+              <p className="text-[9px] text-slate-400">Toplam Aktif</p>
+              <p className="text-xs font-extrabold text-emerald-400 tabular-nums">
+                ₺{formatCurrency(engine.balanceSheet.totalAssets)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[9px] text-slate-400">Toplam Pasif</p>
+              <p className="text-xs font-extrabold text-indigo-300 tabular-nums">
+                ₺{formatCurrency(engine.balanceSheet.totalLiabilitiesAndEquity)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[9px] text-slate-400">Denge</p>
+              <p className="text-xs font-extrabold text-amber-300">
                 {Math.abs(
                   engine.balanceSheet.totalAssets - engine.balanceSheet.totalLiabilitiesAndEquity
                 ) < 0.01
-                  ? 'AKTİF = PASİF ✓'
-                  : 'DENGESİZ'}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div className="bg-white/5 rounded-xl p-2.5">
-                <p className="text-[10px] text-slate-400">Toplam Aktif (Varlıklar)</p>
-                <p className="text-sm font-extrabold text-emerald-400 tabular-nums mt-0.5">
-                  ₺{formatCurrency(engine.balanceSheet.totalAssets)}
-                </p>
-              </div>
-              <div className="bg-white/5 rounded-xl p-2.5">
-                <p className="text-[10px] text-slate-400">Toplam Pasif (Kaynaklar)</p>
-                <p className="text-sm font-extrabold text-indigo-300 tabular-nums mt-0.5">
-                  ₺{formatCurrency(engine.balanceSheet.totalLiabilitiesAndEquity)}
-                </p>
-              </div>
+                  ? 'DENK ✓'
+                  : 'FARK'}
+              </p>
             </div>
           </div>
 
-          {/* Aktif / Pasif Geçiş */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-1.5 bg-slate-200/70 p-1 rounded-xl">
             <button
               onClick={() => setBilancoSide('aktif')}
-              className={`py-2 rounded-xl text-xs font-bold border transition ${
-                bilancoSide === 'aktif'
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white text-slate-600 border-slate-200'
+              className={`py-1.5 rounded-lg text-xs font-bold ${
+                bilancoSide === 'aktif' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
-              AKTİF (Varlıklar)
+              Aktif (Varlıklar)
             </button>
             <button
               onClick={() => setBilancoSide('pasif')}
-              className={`py-2 rounded-xl text-xs font-bold border transition ${
-                bilancoSide === 'pasif'
-                  ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-white text-slate-600 border-slate-200'
+              className={`py-1.5 rounded-lg text-xs font-bold ${
+                bilancoSide === 'pasif' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
-              PASİF (Kaynaklar)
+              Pasif (Kaynaklar)
             </button>
           </div>
 
-          {/* Grup Kartları */}
           {(bilancoSide === 'aktif' ? ['1', '2'] : ['3', '4', '5']).map((g) => (
             <div key={g} className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
               <div className="bg-slate-50 px-3.5 py-2.5 flex justify-between items-center border-b border-slate-100">
@@ -4868,30 +5933,22 @@ function ReportsView({
                 </span>
               </div>
               <div className="divide-y divide-slate-100">
-                {engine.balanceSheet.groups[g].length === 0 ? (
-                  <p className="p-3 text-[11px] text-slate-400 text-center">Bakiye bulunmuyor</p>
+                {(engine.balanceSheet.groups[g] || []).length === 0 ? (
+                  <p className="p-3 text-[11px] text-slate-400 text-center">Kayıt yok</p>
                 ) : (
                   engine.balanceSheet.groups[g].map((item) => (
                     <div
                       key={item.code}
                       onClick={() => !item.isDynamic && onOpenMuavin(item.code)}
-                      className={`px-3.5 py-2.5 flex justify-between items-center text-xs ${
-                        item.isDynamic
-                          ? 'bg-emerald-50/60'
-                          : 'cursor-pointer hover:bg-slate-50'
-                      }`}
+                      className="px-3.5 py-2.5 flex justify-between items-center text-xs cursor-pointer hover:bg-slate-50"
                     >
                       <div className="min-w-0 pr-2">
                         <span className="font-mono text-[11px] font-bold text-indigo-700 mr-1.5">
                           {item.code}
                         </span>
-                        <span className="text-slate-700 font-medium">{item.name}</span>
+                        <span className="text-slate-700">{item.name}</span>
                       </div>
-                      <span
-                        className={`font-bold tabular-nums shrink-0 ${
-                          item.amount < 0 ? 'text-rose-600' : 'text-slate-900'
-                        }`}
-                      >
+                      <span className="font-bold text-slate-900 tabular-nums">
                         ₺{formatCurrency(item.amount)}
                       </span>
                     </div>
@@ -4903,13 +5960,11 @@ function ReportsView({
         </div>
       )}
 
-      {/* ==================== GELİR TABLOSU ==================== */}
       {subTab === 'gelir' && (
         <div className="space-y-3">
-          {/* Net Kâr / Tasarruf Kartı */}
-          <div className="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
+          <div className="bg-slate-900 text-white rounded-2xl p-4 flex justify-between items-center">
             <div>
-              <p className="text-[11px] text-slate-400">Dönem Net Kârı / Tasarruf</p>
+              <p className="text-[10px] text-slate-400 uppercase font-bold">Dönem Net Kârı / Tasarruf</p>
               <p
                 className={`text-xl font-extrabold tabular-nums mt-0.5 ${
                   engine.incomeStatement.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -4918,397 +5973,327 @@ function ReportsView({
                 ₺{formatCurrency(engine.incomeStatement.netProfit)}
               </p>
             </div>
-            <div className="text-right text-[11px] text-slate-300">
-              <p>7xx Otomatik Yansıtmalı</p>
-              <p className="text-emerald-400 font-semibold">
-                Tasarruf Oranı:{' '}
+            <div className="text-right">
+              <p className="text-[10px] text-slate-400">Tasarruf Oranı</p>
+              <p className="text-sm font-extrabold text-amber-300">
+                %
                 {engine.incomeStatement.totalRevenue > 0
-                  ? `%${Math.round(
-                      (engine.incomeStatement.netProfit / engine.incomeStatement.totalRevenue) * 100
-                    )}`
-                  : '%0'}
+                  ? ((engine.incomeStatement.netProfit / engine.incomeStatement.totalRevenue) * 100).toFixed(1)
+                  : '0.0'}
               </p>
             </div>
           </div>
 
-          {/* Gelirler */}
           <IncomeSection
-            title="Brüt / Toplam Gelirler (6xx)"
+            title="Gelirler (6xx)"
             total={engine.incomeStatement.totalRevenue}
             items={engine.incomeStatement.revenues}
             positive
             onSelect={onOpenMuavin}
           />
-
-          {/* Faaliyet Giderleri */}
           <IncomeSection
-            title="Faaliyet & Yaşam Giderleri (770 → 632)"
+            title="Faaliyet ve Yaşam Giderleri (7xx / 62x-63x)"
             total={engine.incomeStatement.totalOperatingExp}
             items={engine.incomeStatement.operatingExpenses}
+            positive={false}
             onSelect={onOpenMuavin}
           />
-
-          {/* Finansman Giderleri */}
           <IncomeSection
-            title="Finansman Giderleri (780 → 660)"
+            title="Finansman Giderleri (780 / 660)"
             total={engine.incomeStatement.totalFinanceExp}
             items={engine.incomeStatement.financeExpenses}
+            positive={false}
             onSelect={onOpenMuavin}
           />
         </div>
       )}
 
-      {/* ==================== NAKİT AKIŞ TABLOSU ==================== */}
       {subTab === 'nakit' && (
         <div className="space-y-3">
-          <div className="bg-slate-900 text-white rounded-2xl p-4 space-y-2.5">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">NAKİT AKIŞ ÖZETİ (100 + 102)</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
-                {Math.abs(engine.cashFlow.closingCash - engine.cashFlow.balanceSheetCash) < 0.01
-                  ? 'SAĞLAMA OK ✓'
-                  : 'KONTROL'}
-              </span>
+          <div className="bg-slate-900 text-white rounded-2xl p-3.5 grid grid-cols-3 gap-2 text-center">
+            <div>
+              <p className="text-[9px] text-slate-400">Dönem Başı</p>
+              <p className="text-xs font-bold tabular-nums">₺{formatCurrency(engine.cashFlow.openingCash)}</p>
             </div>
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between text-slate-300">
-                <span>Dönem Başı Nakit</span>
-                <span className="tabular-nums font-semibold">
-                  ₺{formatCurrency(engine.cashFlow.openingCash)}
-                </span>
-              </div>
-              <div className="flex justify-between text-slate-300">
-                <span>Dönem İçi Net Nakit Değişimi</span>
-                <span
-                  className={`tabular-nums font-bold ${
-                    engine.cashFlow.netCashChange >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                  }`}
-                >
-                  {engine.cashFlow.netCashChange >= 0 ? '+' : ''}₺
-                  {formatCurrency(engine.cashFlow.netCashChange)}
-                </span>
-              </div>
-              <div className="flex justify-between pt-2 border-t border-white/10 text-sm font-extrabold">
-                <span>Dönem Sonu Nakit</span>
-                <span className="tabular-nums text-emerald-400">
-                  ₺{formatCurrency(engine.cashFlow.closingCash)}
-                </span>
-              </div>
+            <div>
+              <p className="text-[9px] text-slate-400">Net Değişim</p>
+              <p
+                className={`text-xs font-bold tabular-nums ${
+                  engine.cashFlow.netCashChange >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                }`}
+              >
+                ₺{formatCurrency(engine.cashFlow.netCashChange)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[9px] text-slate-400">Dönem Sonu</p>
+              <p className="text-xs font-extrabold text-amber-300 tabular-nums">
+                ₺{formatCurrency(engine.cashFlow.closingCash)}
+              </p>
             </div>
           </div>
 
           <CashFlowSection
-            title="1. İşletme / Günlük Yaşam Nakit Akışı"
+            title="Günlük Yaşam / İşletme Nakit Akışı"
             total={engine.cashFlow.operatingTotal}
             items={engine.cashFlow.operatingList}
             onSelect={onOpenMuavin}
           />
           <CashFlowSection
-            title="2. Yatırım Faaliyetleri Nakit Akışı"
+            title="Yatırım Nakit Akışı (11x / 2xx)"
             total={engine.cashFlow.investingTotal}
             items={engine.cashFlow.investingList}
             onSelect={onOpenMuavin}
           />
           <CashFlowSection
-            title="3. Finansman Faaliyetleri Nakit Akışı"
+            title="Finansman Nakit Akışı (300 / 4xx / 5xx)"
             total={engine.cashFlow.financingTotal}
             items={engine.cashFlow.financingList}
             onSelect={onOpenMuavin}
           />
+
+          <div className="bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-900 text-white rounded-2xl p-4 space-y-3 border border-indigo-500/30 shadow-md">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center shrink-0">
+                  <TrendingUp className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-extrabold text-white">Cash Flow Forecast (Nakit Projeksiyonu)</p>
+                  <p className="text-[10px] text-indigo-200/80">Bekleyen çek, cari ve kredi kartı dahil</p>
+                </div>
+              </div>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                  engine.cashFlowForecast.netCashAfterChecks >= 0
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-rose-500/25 text-rose-300'
+                }`}
+              >
+                {engine.cashFlowForecast.netCashAfterChecks >= 0 ? 'Nakit Yeterli' : 'Nakit Açığı!'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
+                <p className="text-[9px] text-slate-300">Çek Sonrası Serbest Nakit</p>
+                <p
+                  className={`text-sm font-extrabold tabular-nums mt-0.5 ${
+                    engine.cashFlowForecast.netCashAfterChecks >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  ₺{formatCurrency(engine.cashFlowForecast.netCashAfterChecks)}
+                </p>
+              </div>
+              <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
+                <p className="text-[9px] text-slate-300">Tam Projeksiyon (Cari+KK)</p>
+                <p
+                  className={`text-sm font-extrabold tabular-nums mt-0.5 ${
+                    engine.cashFlowForecast.fullProjectedCash >= 0 ? 'text-amber-300' : 'text-rose-400'
+                  }`}
+                >
+                  ₺{formatCurrency(engine.cashFlowForecast.fullProjectedCash)}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white/5 rounded-xl p-3 space-y-1.5 text-[11px] divide-y divide-white/10">
+              <div className="flex justify-between pt-0.5">
+                <span className="text-slate-300">Mevcut Nakit (100 + 102)</span>
+                <span className="font-bold tabular-nums">₺{formatCurrency(engine.cashFlowForecast.currentCash)}</span>
+              </div>
+              <div
+                onClick={() => onOpenMuavin('101')}
+                className="flex justify-between pt-1.5 cursor-pointer hover:text-emerald-300"
+              >
+                <span className="text-emerald-300">(+) 101 Alınan Çekler</span>
+                <span className="font-bold text-emerald-400 tabular-nums">
+                  +₺{formatCurrency(engine.cashFlowForecast.portfoyCekTotal)}
+                </span>
+              </div>
+              <div
+                onClick={() => onOpenMuavin('103')}
+                className="flex justify-between pt-1.5 cursor-pointer hover:text-rose-300"
+              >
+                <span className="text-rose-300">(-) 103 Verilen Çekler (Ödenecek)</span>
+                <span className="font-bold text-rose-400 tabular-nums">
+                  -₺{formatCurrency(engine.cashFlowForecast.verilenCekTotal)}
+                </span>
+              </div>
+              <div
+                onClick={() => onOpenMuavin('120')}
+                className="flex justify-between pt-1.5 cursor-pointer hover:text-emerald-300"
+              >
+                <span className="text-slate-300">(+) 120 Alıcılar (Cari Alacak)</span>
+                <span className="font-semibold text-emerald-300 tabular-nums">
+                  +₺{formatCurrency(engine.cashFlowForecast.totalAlicilar)}
+                </span>
+              </div>
+              <div
+                onClick={() => onOpenMuavin('320')}
+                className="flex justify-between pt-1.5 cursor-pointer hover:text-rose-300"
+              >
+                <span className="text-slate-300">(-) 320 Satıcılar (Cari Borç)</span>
+                <span className="font-semibold text-rose-300 tabular-nums">
+                  -₺{formatCurrency(engine.cashFlowForecast.totalSaticilar)}
+                </span>
+              </div>
+              <div
+                onClick={() => onOpenMuavin('309')}
+                className="flex justify-between pt-1.5 cursor-pointer hover:text-rose-300"
+              >
+                <span className="text-slate-300">(-) 309 Kredi Kartı Borcu</span>
+                <span className="font-semibold text-rose-300 tabular-nums">
+                  -₺{formatCurrency(engine.cashFlowForecast.currentCardDebt)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {engine.cashFlowForecast.timeline.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+              <div className="bg-slate-50 px-3.5 py-2.5 flex justify-between items-center border-b border-slate-100">
+                <span className="text-xs font-bold text-slate-800">
+                  Bekleyen Çek & Vade Zaman Çizelgesi
+                </span>
+                <span className="text-[10px] font-bold text-indigo-600">
+                  {engine.cashFlowForecast.timeline.length} Kalem
+                </span>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {engine.cashFlowForecast.timeline.map((ev) => (
+                  <div
+                    key={ev.id}
+                    onClick={() => onOpenMuavin(ev.accountCode)}
+                    className="px-3.5 py-2.5 space-y-1 cursor-pointer hover:bg-slate-50"
+                  >
+                    <div className="flex justify-between items-center text-[10px]">
+                      <span className="font-mono font-bold text-slate-500">
+                        {ev.dueDate}
+                        {ev.checkNo ? ` • Çek: ${ev.checkNo}` : ''}
+                      </span>
+                      <span
+                        className={`font-bold tabular-nums ${
+                          ev.projectedCash >= 0 ? 'text-slate-600' : 'text-rose-600'
+                        }`}
+                      >
+                        Tahmini Nakit: ₺{formatCurrency(ev.projectedCash)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2 text-xs">
+                      <span className="text-slate-800 font-semibold truncate">
+                        <span className="font-mono text-indigo-700 mr-1">{ev.accountCode}</span>
+                        {ev.description || ev.accountName}
+                      </span>
+                      <span
+                        className={`font-extrabold tabular-nums shrink-0 ${
+                          ev.amount >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                        }`}
+                      >
+                        {ev.amount >= 0 ? '+' : ''}₺{formatCurrency(ev.amount)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* ==================== CARİ HESAPLAR TAKİBİ (120 & 320) ==================== */}
       {subTab === 'cari' && (
         <div className="space-y-3">
-          <div className="bg-slate-900 text-white rounded-2xl p-4 space-y-2.5">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">CARİ HESAPLAR ÖZETİ</span>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300">
-                120 & 320
+          <div className="bg-slate-900 text-white rounded-2xl p-3.5 grid grid-cols-2 gap-2 text-center">
+            <div>
+              <p className="text-[9px] text-slate-400">120 Alıcılar (Alacak)</p>
+              <p className="text-sm font-extrabold text-emerald-400 tabular-nums">
+                ₺{formatCurrency(engine.cariSummary.totalAlicilar)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[9px] text-slate-400">320 Satıcılar (Borç)</p>
+              <p className="text-sm font-extrabold text-rose-400 tabular-nums">
+                ₺{formatCurrency(engine.cariSummary.totalSaticilar)}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div className="bg-slate-50 px-3.5 py-2.5 flex justify-between items-center border-b border-slate-100">
+              <span className="text-xs font-bold text-slate-800">120 Alıcılar (Müşteriler)</span>
+              <span className="text-xs font-extrabold text-emerald-700 tabular-nums">
+                ₺{formatCurrency(engine.cariSummary.totalAlicilar)}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div className="bg-white/5 rounded-xl p-2.5">
-                <p className="text-[10px] text-slate-400">120 Alıcılar (Alacak)</p>
-                <p className="text-sm font-extrabold text-emerald-400 tabular-nums mt-0.5">
-                  ₺{formatCurrency(engine.cariSummary.totalAlicilar)}
-                </p>
-              </div>
-              <div className="bg-white/5 rounded-xl p-2.5">
-                <p className="text-[10px] text-slate-400">320 Satıcılar (Borç)</p>
-                <p className="text-sm font-extrabold text-rose-400 tabular-nums mt-0.5">
-                  ₺{formatCurrency(engine.cariSummary.totalSaticilar)}
-                </p>
-              </div>
+            <div className="divide-y divide-slate-100">
+              {engine.cariSummary.alicilar.length === 0 ? (
+                <p className="p-4 text-center text-xs text-slate-400">Kayıtlı alıcı hareketi yok.</p>
+              ) : (
+                engine.cariSummary.alicilar.map((c) => (
+                  <div
+                    key={c.code}
+                    onClick={() => onOpenMuavin(c.code)}
+                    className="p-3 flex justify-between items-center text-xs cursor-pointer hover:bg-slate-50"
+                  >
+                    <div>
+                      <span className="font-mono font-bold text-indigo-700 mr-1.5">{c.code}</span>
+                      <span className="font-semibold text-slate-800">{c.name}</span>
+                    </div>
+                    <span className="font-extrabold text-emerald-700 tabular-nums">
+                      ₺{formatCurrency(c.balance)}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
-            {[
-              { id: 'all', label: 'Tümü' },
-              { id: 'alici', label: '120 Alıcılar' },
-              { id: 'satici', label: '320 Satıcılar' },
-            ].map((f) => (
-              <button
-                key={f.id}
-                onClick={() => setCariFilter(f.id)}
-                className={`py-1.5 rounded-xl text-[11px] font-bold border transition ${
-                  cariFilter === f.id
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-slate-600 border-slate-200'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+            <div className="bg-slate-50 px-3.5 py-2.5 flex justify-between items-center border-b border-slate-100">
+              <span className="text-xs font-bold text-slate-800">320 Satıcılar (Tedarikçiler)</span>
+              <span className="text-xs font-extrabold text-rose-600 tabular-nums">
+                ₺{formatCurrency(engine.cariSummary.totalSaticilar)}
+              </span>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {engine.cariSummary.saticilar.length === 0 ? (
+                <p className="p-4 text-center text-xs text-slate-400">Kayıtlı satıcı hareketi yok.</p>
+              ) : (
+                engine.cariSummary.saticilar.map((c) => (
+                  <div
+                    key={c.code}
+                    onClick={() => onOpenMuavin(c.code)}
+                    className="p-3 flex justify-between items-center text-xs cursor-pointer hover:bg-slate-50"
+                  >
+                    <div>
+                      <span className="font-mono font-bold text-indigo-700 mr-1.5">{c.code}</span>
+                      <span className="font-semibold text-slate-800">{c.name}</span>
+                    </div>
+                    <span className="font-extrabold text-rose-600 tabular-nums">
+                      ₺{formatCurrency(c.balance)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
-
-          {(cariFilter === 'all' || cariFilter === 'alici') && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-              <div className="bg-emerald-50/70 px-3.5 py-2.5 flex justify-between items-center border-b border-emerald-100">
-                <span className="text-xs font-bold text-emerald-900">120 Alıcılar (Müşteriler)</span>
-                <span className="text-xs font-extrabold text-emerald-700 tabular-nums">
-                  ₺{formatCurrency(engine.cariSummary.totalAlicilar)}
-                </span>
-              </div>
-              <div className="divide-y divide-slate-100">
-                {engine.cariSummary.alicilar.length === 0 ? (
-                  <p className="p-4 text-[11px] text-slate-400 text-center">
-                    120 Alıcılar grubunda hareket yok.
-                  </p>
-                ) : (
-                  engine.cariSummary.alicilar.map((c) => (
-                    <div
-                      key={c.code}
-                      onClick={() => onOpenMuavin(c.code)}
-                      className="p-3.5 hover:bg-slate-50 cursor-pointer space-y-1.5"
-                    >
-                      <div className="flex justify-between items-center">
-                        <div className="min-w-0 pr-2">
-                          <span className="font-mono text-[11px] font-bold text-indigo-700 mr-1.5">
-                            {c.code}
-                          </span>
-                          <span className="text-xs font-bold text-slate-800">{c.name}</span>
-                        </div>
-                        <span className="text-xs font-extrabold text-emerald-700 tabular-nums shrink-0">
-                          ₺{formatCurrency(c.balance)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-500">
-                        <span>Borç: ₺{formatCurrency(c.debit)}</span>
-                        <span>Tahsilat (Alacak): ₺{formatCurrency(c.credit)}</span>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-
-          {(cariFilter === 'all' || cariFilter === 'satici') && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-              <div className="bg-rose-50/70 px-3.5 py-2.5 flex justify-between items-center border-b border-rose-100">
-                <span className="text-xs font-bold text-rose-900">320 Satıcılar (Tedarikçiler)</span>
-                <span className="text-xs font-extrabold text-rose-700 tabular-nums">
-                  ₺{formatCurrency(engine.cariSummary.totalSaticilar)}
-                </span>
-              </div>
-              <div className="divide-y divide-slate-100">
-                {engine.cariSummary.saticilar.length === 0 ? (
-                  <p className="p-4 text-[11px] text-slate-400 text-center">
-                    320 Satıcılar grubunda hareket yok.
-                  </p>
-                ) : (
-                  engine.cariSummary.saticilar.map((c) => (
-                    <div
-                      key={c.code}
-                      onClick={() => onOpenMuavin(c.code)}
-                      className="p-3.5 hover:bg-slate-50 cursor-pointer space-y-1.5"
-                    >
-                      <div className="flex justify-between items-center">
-                        <div className="min-w-0 pr-2">
-                          <span className="font-mono text-[11px] font-bold text-indigo-700 mr-1.5">
-                            {c.code}
-                          </span>
-                          <span className="text-xs font-bold text-slate-800">{c.name}</span>
-                        </div>
-                        <span className="text-xs font-extrabold text-rose-600 tabular-nums shrink-0">
-                          ₺{formatCurrency(c.balance)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-500">
-                        <span>Ödeme (Borç): ₺{formatCurrency(c.debit)}</span>
-                        <span>Alacak (Fatura): ₺{formatCurrency(c.credit)}</span>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
-      {/* ==================== VADE TAKİBİ (1, 2, 3, 4 HESAPLARI) ==================== */}
       {subTab === 'vade' && (
         <div className="space-y-3">
-          {(() => {
-            const gecikmisCount = engine.dueItems.filter((i) => i.status === 'gecikmis').length;
-            const yaklasanCount = engine.dueItems.filter(
-              (i) => i.status === 'bugun' || i.status === 'yaklasan'
-            ).length;
-            const filteredDue = engine.dueItems.filter((i) => {
-              if (vadeFilter === 'all') return true;
-              if (vadeFilter === 'gecikmis') return i.status === 'gecikmis';
-              if (vadeFilter === 'yaklasan') return i.status === 'bugun' || i.status === 'yaklasan';
-              return i.status === 'ileri';
-            });
-
-            return (
-              <>
-                <div className="bg-slate-900 text-white rounded-2xl p-4 grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <p className="text-[10px] text-slate-400">Toplam Vadeli</p>
-                    <p className="text-sm font-extrabold tabular-nums">{engine.dueItems.length}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-rose-300">Geciken</p>
-                    <p className="text-sm font-extrabold text-rose-400 tabular-nums">{gecikmisCount}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-amber-300">7 Gün İçinde</p>
-                    <p className="text-sm font-extrabold text-amber-400 tabular-nums">{yaklasanCount}</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-4 gap-1">
-                  {[
-                    { id: 'all', label: 'Tümü' },
-                    { id: 'gecikmis', label: 'Geciken' },
-                    { id: 'yaklasan', label: 'Yaklaşan' },
-                    { id: 'ileri', label: 'İleri' },
-                  ].map((f) => (
-                    <button
-                      key={f.id}
-                      onClick={() => setVadeFilter(f.id)}
-                      className={`py-1.5 rounded-xl text-[10px] font-bold border transition ${
-                        vadeFilter === f.id
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="space-y-2">
-                  {filteredDue.length === 0 ? (
-                    <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-dashed border-slate-300">
-                      Bu filtrede vade kaydı bulunmuyor. Fiş girerken 1-2-3-4 ile başlayan hesaplara vade tarihi girebilirsiniz.
-                    </div>
-                  ) : (
-                    filteredDue.map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => onOpenMuavin(item.accountCode)}
-                        className="bg-white rounded-xl p-3 border border-slate-200/80 hover:border-emerald-400 cursor-pointer space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] font-bold text-slate-800">
-                              {item.dueDate}
-                            </span>
-                            <span
-                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
-                                item.status === 'gecikmis'
-                                  ? 'bg-rose-100 text-rose-700'
-                                  : item.status === 'bugun'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : item.status === 'yaklasan'
-                                  ? 'bg-amber-50 text-amber-700'
-                                  : 'bg-emerald-50 text-emerald-700'
-                              }`}
-                            >
-                              {item.daysLeft < 0
-                                ? `${Math.abs(item.daysLeft)} gün gecikti`
-                                : item.daysLeft === 0
-                                ? 'Bugün'
-                                : `${item.daysLeft} gün kaldı`}
-                            </span>
-                          </div>
-                          <span
-                            className={`text-xs font-extrabold tabular-nums ${
-                              item.group === 'alacak_varlik' ? 'text-emerald-700' : 'text-rose-600'
-                            }`}
-                          >
-                            ₺{formatCurrency(item.amount)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between text-[11px]">
-                          <div className="min-w-0 pr-2 truncate">
-                            <span className="font-mono font-bold text-indigo-700 mr-1.5">
-                              {item.accountCode}
-                            </span>
-                            <span className="font-semibold text-slate-700">{item.accountName}</span>
-                          </div>
-                          <span className="text-[10px] text-slate-400 shrink-0">
-                            Fiş #{item.voucherNo}
-                          </span>
-                        </div>
-                        {item.description && (
-                          <p className="text-[10px] text-slate-500 truncate">{item.description}</p>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </>
-            );
-          })()}
-        </div>
-      )}
-
-      {/* ==================== ÇEK TAKİBİ (101 ALINAN & 103 VERİLEN) ==================== */}
-      {subTab === 'cek' && (
-        <div className="space-y-3">
-          <div className="bg-slate-900 text-white rounded-2xl p-4 space-y-2.5">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">ÇEK PORTFÖYÜ & ÖDEME EMİRLERİ</span>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300">
-                101 & 103
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div className="bg-white/5 rounded-xl p-2.5">
-                <p className="text-[10px] text-slate-400">101 Portföydeki Çekler</p>
-                <p className="text-sm font-extrabold text-emerald-400 tabular-nums mt-0.5">
-                  ₺{formatCurrency(engine.checkSummary.portfoyCekTotal)}
-                </p>
-              </div>
-              <div className="bg-white/5 rounded-xl p-2.5">
-                <p className="text-[10px] text-slate-400">103 Verilen Çekler</p>
-                <p className="text-sm font-extrabold text-rose-400 tabular-nums mt-0.5">
-                  ₺{formatCurrency(engine.checkSummary.verilenCekTotal)}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-4 gap-1 bg-slate-200/70 p-1 rounded-xl">
             {[
-              { id: 'all', label: 'Tüm Çekler' },
-              { id: 'alinan', label: '101 Alınan' },
-              { id: 'verilen', label: '103 Verilen' },
+              { id: 'tumu', label: 'Tümü' },
+              { id: 'gecikmis', label: 'Geciken' },
+              { id: 'yaklasan', label: '7 Gün' },
+              { id: 'ileri', label: 'İleri' },
             ].map((f) => (
               <button
                 key={f.id}
-                onClick={() => setCekFilter(f.id)}
-                className={`py-1.5 rounded-xl text-[11px] font-bold border transition ${
-                  cekFilter === f.id
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-slate-600 border-slate-200'
+                onClick={() => setVadeFilter(f.id)}
+                className={`py-1.5 rounded-lg text-[10px] font-bold transition ${
+                  vadeFilter === f.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                 }`}
               >
                 {f.label}
@@ -5316,104 +6301,121 @@ function ReportsView({
             ))}
           </div>
 
-          {(() => {
-            const list = engine.checkSummary.items.filter(
-              (c) => cekFilter === 'all' || c.checkType === cekFilter
-            );
-            return (
-              <div className="space-y-2">
-                {list.length === 0 ? (
-                  <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-dashed border-slate-300">
-                    Henüz 101 Alınan Çekler veya 103 Verilen Çekler kaydı bulunmuyor.
-                  </div>
-                ) : (
-                  list.map((c) => (
-                    <div
-                      key={c.id}
-                      onClick={() => onOpenMuavin(c.accountCode)}
-                      className="bg-white rounded-xl p-3.5 border border-slate-200/80 hover:border-cyan-400 cursor-pointer space-y-2"
+          <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+            {filteredDueItems.length === 0 ? (
+              <p className="p-6 text-center text-xs text-slate-400">
+                Bu filtrede vade kaydı bulunmuyor.
+              </p>
+            ) : (
+              filteredDueItems.map((d) => (
+                <div
+                  key={d.id}
+                  onClick={() => onOpenMuavin(d.accountCode)}
+                  className="p-3 space-y-1 cursor-pointer hover:bg-slate-50"
+                >
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-mono font-bold text-slate-500">
+                      Vade: {d.dueDate} • Fiş #{d.voucherNo}
+                    </span>
+                    <span
+                      className={`font-bold px-1.5 py-0.5 rounded ${
+                        d.status === 'gecikmis'
+                          ? 'bg-rose-100 text-rose-700'
+                          : d.status === 'bugun' || d.status === 'yaklasan'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-emerald-50 text-emerald-700'
+                      }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                              c.checkType === 'alinan'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-rose-50 text-rose-700 border border-rose-200'
-                            }`}
-                          >
-                            {c.checkType === 'alinan' ? '101 Alınan Çek' : '103 Verilen Çek'}
-                          </span>
-                          <span className="font-mono text-[11px] font-bold text-slate-700">
-                            {c.checkNo}
-                          </span>
-                        </div>
-                        <span
-                          className={`text-xs font-extrabold tabular-nums ${
-                            c.checkType === 'alinan' ? 'text-emerald-700' : 'text-rose-600'
-                          }`}
-                        >
-                          ₺{formatCurrency(c.amount)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11px] text-slate-600">
-                        <span className="truncate pr-2">
-                          <strong>Banka/Keşideci:</strong> {c.checkBank}
-                        </span>
-                        <span className="text-[10px] text-slate-400 shrink-0">
-                          Fiş #{c.voucherNo}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[11px]">
-                        <span className="text-slate-500">
-                          Vade:{' '}
-                          <strong className="text-slate-800">{c.dueDate || 'Girilmedi'}</strong>
-                        </span>
-                        {c.daysLeft !== null && (
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              c.daysLeft < 0
-                                ? 'bg-rose-100 text-rose-700'
-                                : c.daysLeft <= 7
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {c.daysLeft < 0
-                              ? `${Math.abs(c.daysLeft)} gün geçti`
-                              : c.daysLeft === 0
-                              ? 'Vadesi Bugün'
-                              : `${c.daysLeft} gün kaldı`}
-                          </span>
-                        )}
-                      </div>
+                      {d.daysLeft < 0
+                        ? `${Math.abs(d.daysLeft)} gün gecikti`
+                        : d.daysLeft === 0
+                        ? 'Bugün'
+                        : `${d.daysLeft} gün kaldı`}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-mono font-bold text-indigo-700 mr-1.5">{d.accountCode}</span>
+                      <span className="font-semibold text-slate-800">{d.description || d.accountName}</span>
                     </div>
-                  ))
-                )}
-              </div>
-            );
-          })()}
+                    <span
+                      className={`font-extrabold tabular-nums shrink-0 ${
+                        d.group === 'alacak_varlik' ? 'text-emerald-700' : 'text-rose-600'
+                      }`}
+                    >
+                      ₺{formatCurrency(d.amount)}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
 
-      {/* ==================== GRAFİK RAPORLAR (PASTA & ÇUBUK) ==================== */}
-      {subTab === 'grafik' && (
-        <ChartReportsSection
-          engine={engine}
-          accounts={accounts}
-          dateRange={dateRange}
-          darkMode={darkMode}
-        />
+      {subTab === 'cek' && (
+        <div className="space-y-3">
+          <div className="bg-slate-900 text-white rounded-2xl p-3.5 grid grid-cols-2 gap-2 text-center">
+            <div>
+              <p className="text-[9px] text-slate-400">101 Portföydeki Çekler</p>
+              <p className="text-sm font-extrabold text-emerald-400 tabular-nums">
+                ₺{formatCurrency(engine.checkSummary.portfoyCekTotal)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[9px] text-slate-400">103 Verilen Çekler</p>
+              <p className="text-sm font-extrabold text-rose-400 tabular-nums">
+                ₺{formatCurrency(engine.checkSummary.verilenCekTotal)}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+            {engine.checkSummary.items.length === 0 ? (
+              <p className="p-6 text-center text-xs text-slate-400">Kayıtlı çek hareketi bulunmuyor.</p>
+            ) : (
+              engine.checkSummary.items.map((c) => (
+                <div
+                  key={c.id}
+                  onClick={() => onOpenMuavin(c.accountCode)}
+                  className="p-3 space-y-1 cursor-pointer hover:bg-slate-50"
+                >
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span
+                      className={`font-bold px-1.5 py-0.5 rounded ${
+                        c.checkType === 'alinan'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-rose-50 text-rose-700'
+                      }`}
+                    >
+                      {c.checkType === 'alinan' ? '101 Alınan Çek' : '103 Verilen Çek'}
+                    </span>
+                    <span className="font-mono text-slate-500">Vade: {c.dueDate || 'Belirsiz'}</span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 truncate">
+                        No: {c.checkNo} • {c.checkBank}
+                      </p>
+                      <p className="text-[10px] text-slate-500 truncate">{c.description}</p>
+                    </div>
+                    <span
+                      className={`font-extrabold tabular-nums shrink-0 ${
+                        c.checkType === 'alinan' ? 'text-emerald-700' : 'text-rose-600'
+                      }`}
+                    >
+                      ₺{formatCurrency(c.amount)}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
       )}
 
-      {/* ==================== MALİ TABLO & ORAN ANALİZİ ==================== */}
-      {subTab === 'analiz' && (
-        <FinancialAnalysisSection engine={engine} />
-      )}
-
-      {/* ==================== STOK TAKİBİ, ENVANTER & ÜRETİM (BOM) ==================== */}
+      {subTab === 'grafik' && <ChartReportsSection engine={engine} darkMode={darkMode} />}
+      {subTab === 'analiz' && <FinancialAnalysisSection engine={engine} />}
       {subTab === 'stok' && (
         <InventoryAndProductionSection
           inventory={inventory}
@@ -5425,8 +6427,18 @@ function ReportsView({
           onExecuteProduction={onExecuteProduction}
         />
       )}
-
-      {/* ==================== DÖNEM SONU & KDV TAHAKKUKU ==================== */}
+      {subTab === 'bordro' && (
+        <PayrollAndSgkSection
+          payroll={payroll}
+          setPayroll={setPayroll}
+          payrollSummary={engine.payrollSummary}
+          naceCatalog={naceCatalog}
+          onSyncNace={onSyncNace}
+          onImportNaceFile={onImportNaceFile}
+          onPostPayrollVoucher={onPostPayrollVoucher}
+          showToast={showToast}
+        />
+      )}
       {subTab === 'donem' && (
         <PeriodEndSection
           engine={engine}
@@ -5442,112 +6454,48 @@ function ReportsView({
 }
 
 // ============================================================================
-// GRAFİK RAPORLAR BİLEŞENİ (PASTA & ÇUBUK + HESAP ARALIĞI / HESAP SEÇİMİ)
+// GRAFİK RAPORLAR BİLEŞENİ
 // ============================================================================
-const CHART_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ef4444', '#06b6d4', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#3b82f6'];
+const CHART_COLORS = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#ef4444', '#14b8a6'];
 
-function ChartReportsSection({ engine, accounts, dateRange, darkMode }) {
-  const [chartType, setChartType] = useState('both'); // pie | bar | both
-  const [mode, setMode] = useState('expense'); // expense | revenue | compare | range | custom
-  const [rangeStart, setRangeStart] = useState('770');
-  const [rangeEnd, setRangeEnd] = useState('789');
-  const [selectedCodes, setSelectedCodes] = useState(['770.01', '770.02', '770.03', '600.01']);
-
-  const toggleCode = (code) => {
-    setSelectedCodes((prev) =>
-      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
-    );
-  };
+function ChartReportsSection({ engine, darkMode }) {
+  const [chartType, setChartType] = useState('pie');
+  const [datasetMode, setDatasetMode] = useState('gider');
 
   const chartData = useMemo(() => {
-    if (mode === 'expense') {
-      return [
-        ...engine.incomeStatement.operatingExpenses,
-        ...engine.incomeStatement.financeExpenses,
-      ]
-        .filter((x) => x.amount > 0)
-        .map((x) => ({ code: x.code, name: `${x.code} ${x.name}`, shortName: x.code, value: Number(x.amount.toFixed(2)) }));
+    const inc = engine.incomeStatement;
+    if (datasetMode === 'gelir') {
+      return inc.revenues.map((r) => ({ name: `${r.code} ${r.name}`, shortName: r.code, value: Math.abs(r.amount) }));
     }
-    if (mode === 'revenue') {
-      return engine.incomeStatement.revenues
-        .filter((x) => x.amount > 0)
-        .map((x) => ({ code: x.code, name: `${x.code} ${x.name}`, shortName: x.code, value: Number(x.amount.toFixed(2)) }));
-    }
-    if (mode === 'compare') {
-      const totalExp = engine.incomeStatement.totalOperatingExp + engine.incomeStatement.totalFinanceExp;
+    if (datasetMode === 'karsilastirma') {
       return [
-        { code: '6xx', name: 'Toplam Gelirler', shortName: 'Gelir', value: Number(engine.incomeStatement.totalRevenue.toFixed(2)) },
-        { code: '7xx', name: 'Toplam Giderler', shortName: 'Gider', value: Number(totalExp.toFixed(2)) },
-        { code: 'NET', name: 'Net Kâr / Tasarruf', shortName: 'Net Kâr', value: Number(Math.max(0, engine.incomeStatement.netProfit).toFixed(2)) },
+        { name: 'Toplam Gelir', shortName: 'Gelir', value: Math.max(0, inc.totalRevenue) },
+        { name: 'Faaliyet Gideri', shortName: 'Faaliyet', value: Math.max(0, inc.totalOperatingExp) },
+        { name: 'Finansman Gideri', shortName: 'Finansman', value: Math.max(0, inc.totalFinanceExp) },
+        { name: 'Net Kâr / Tasarruf', shortName: 'Net Kâr', value: Math.max(0, inc.netProfit) },
       ];
     }
-    if (mode === 'range') {
-      const s = rangeStart.trim();
-      const e = rangeEnd.trim() || '999.99';
-      return engine.mizanDetail
-        .filter((r) => r.code >= s && r.code <= e)
-        .map((r) => ({
-          code: r.code,
-          name: `${r.code} ${r.name}`,
-          shortName: r.code,
-          value: Number(Math.max(r.debitBalance, r.creditBalance, r.debit, r.credit).toFixed(2)),
-        }))
-        .filter((x) => x.value > 0);
-    }
-    // custom selected accounts
-    return engine.mizanDetail
-      .filter((r) => selectedCodes.includes(r.code))
-      .map((r) => ({
-        code: r.code,
-        name: `${r.code} ${r.name}`,
-        shortName: r.code,
-        value: Number(Math.max(r.debitBalance, r.creditBalance).toFixed(2)),
-      }))
-      .filter((x) => x.value > 0);
-  }, [mode, engine, rangeStart, rangeEnd, selectedCodes]);
-
-  const totalSum = chartData.reduce((s, d) => s + d.value, 0);
+    return [...inc.operatingExpenses, ...inc.financeExpenses].map((r) => ({
+      name: `${r.code} ${r.name}`,
+      shortName: r.code,
+      value: Math.abs(r.amount),
+    }));
+  }, [engine.incomeStatement, datasetMode]);
 
   return (
     <div className="space-y-3">
-      {/* Mod & Grafik Türü Seçimi */}
-      <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-slate-900">Veri Kapsamı ({dateRange.start} → {dateRange.end})</span>
-          <div className="flex bg-slate-100 rounded-lg p-0.5">
-            {[
-              { id: 'both', label: 'Tümü' },
-              { id: 'pie', label: 'Pasta' },
-              { id: 'bar', label: 'Çubuk' },
-            ].map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setChartType(t.id)}
-                className={`px-2 py-1 rounded-md text-[10px] font-bold ${
-                  chartType === t.id ? 'bg-slate-900 text-white' : 'text-slate-600'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex bg-slate-200/70 p-0.5 rounded-xl">
           {[
-            { id: 'expense', label: 'Gider Dağılımı' },
-            { id: 'revenue', label: 'Gelir Dağılımı' },
-            { id: 'compare', label: 'Gelir / Gider' },
-            { id: 'range', label: 'Hesap Aralığı' },
-            { id: 'custom', label: 'Hesap Seç' },
+            { id: 'gider', label: 'Giderler' },
+            { id: 'gelir', label: 'Gelirler' },
+            { id: 'karsilastirma', label: 'Gelir/Gider' },
           ].map((m) => (
             <button
               key={m.id}
-              onClick={() => setMode(m.id)}
-              className={`py-1.5 px-2 rounded-xl text-[10px] font-bold border transition ${
-                mode === m.id
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-slate-50 text-slate-600 border-slate-200'
+              onClick={() => setDatasetMode(m.id)}
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${
+                datasetMode === m.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
               {m.label}
@@ -5555,365 +6503,163 @@ function ChartReportsSection({ engine, accounts, dateRange, darkMode }) {
           ))}
         </div>
 
-        {mode === 'range' && (
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <div>
-              <label className="block text-[10px] font-semibold text-slate-400">Başlangıç Kodu</label>
-              <input
-                type="text"
-                value={rangeStart}
-                onChange={(e) => setRangeStart(e.target.value)}
-                placeholder="Örn: 600"
-                className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-bold"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-semibold text-slate-400">Bitiş Kodu</label>
-              <input
-                type="text"
-                value={rangeEnd}
-                onChange={(e) => setRangeEnd(e.target.value)}
-                placeholder="Örn: 780.99"
-                className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-bold"
-              />
-            </div>
+        <div className="flex bg-slate-200/70 p-0.5 rounded-xl">
+          <button
+            onClick={() => setChartType('pie')}
+            className={`p-1.5 rounded-lg ${chartType === 'pie' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
+            title="Pasta Grafik"
+          >
+            <PieChartIcon className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => setChartType('bar')}
+            className={`p-1.5 rounded-lg ${chartType === 'bar' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
+            title="Çubuk Grafik"
+          >
+            <BarChart2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80">
+        {chartData.length === 0 ? (
+          <p className="py-12 text-center text-xs text-slate-400">Grafik oluşturmak için veri bulunmuyor.</p>
+        ) : (
+          <div className="w-full h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              {chartType === 'pie' ? (
+                <PieChart>
+                  <Pie
+                    data={chartData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={42}
+                    outerRadius={82}
+                    paddingAngle={2}
+                  >
+                    {chartData.map((_, idx) => (
+                      <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(v) => `₺${formatCurrency(v)}`} />
+                </PieChart>
+              ) : (
+                <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#334155' : '#e2e8f0'} />
+                  <XAxis dataKey="shortName" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} width={52} />
+                  <Tooltip formatter={(v) => `₺${formatCurrency(v)}`} />
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                    {chartData.map((_, idx) => (
+                      <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              )}
+            </ResponsiveContainer>
           </div>
         )}
 
-        {mode === 'custom' && (
-          <div className="pt-1">
-            <p className="text-[10px] font-semibold text-slate-500 mb-1.5">
-              Grafikte görmek istediğiniz hesapları işaretleyin ({selectedCodes.length} seçili):
-            </p>
-            <div className="max-h-32 overflow-y-auto flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-xl border border-slate-200">
-              {accounts.filter((a) => a.code.includes('.')).map((acc) => {
-                const active = selectedCodes.includes(acc.code);
-                return (
-                  <button
-                    key={acc.code}
-                    onClick={() => toggleCode(acc.code)}
-                    className={`text-[10px] font-semibold px-2 py-1 rounded-lg border transition ${
-                      active
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-white text-slate-600 border-slate-200'
-                    }`}
-                  >
-                    {acc.code} {acc.name.slice(0, 14)}
-                  </button>
-                );
-              })}
-            </div>
+        {chartData.length > 0 && (
+          <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
+            {chartData.map((d, idx) => (
+              <div key={idx} className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                  />
+                  <span className="truncate text-slate-700">{d.name}</span>
+                </div>
+                <span className="font-bold text-slate-900 tabular-nums shrink-0">
+                  ₺{formatCurrency(d.value)}
+                </span>
+              </div>
+            ))}
           </div>
         )}
       </div>
-
-      {chartData.length === 0 ? (
-        <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-dashed border-slate-300">
-          Seçili kriter ve tarih aralığında grafik verisi bulunmuyor.
-        </div>
-      ) : (
-        <>
-          {(chartType === 'pie' || chartType === 'both') && (
-            <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-xs font-bold text-slate-800">Pasta Grafik Dağılımı</span>
-                <span className="text-xs font-extrabold text-emerald-600 tabular-nums">
-                  Toplam: ₺{formatCurrency(totalSum)}
-                </span>
-              </div>
-              <div className="h-56 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={chartData}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={42}
-                      outerRadius={78}
-                      paddingAngle={2}
-                    >
-                      {chartData.map((entry, idx) => (
-                        <Cell key={entry.code} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(val) => `₺${formatCurrency(val)}`} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          )}
-
-          {(chartType === 'bar' || chartType === 'both') && (
-            <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80">
-              <p className="text-xs font-bold text-slate-800 mb-2">Çubuk Grafik Karşılaştırması</p>
-              <div className="h-56 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 4 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#334155' : '#e2e8f0'} />
-                    <XAxis dataKey="shortName" tick={{ fontSize: 10, fill: darkMode ? '#cbd5e1' : '#475569' }} />
-                    <YAxis tick={{ fontSize: 10, fill: darkMode ? '#cbd5e1' : '#475569' }} />
-                    <Tooltip formatter={(val) => `₺${formatCurrency(val)}`} />
-                    <Bar dataKey="value" name="Tutar (₺)" radius={[6, 6, 0, 0]}>
-                      {chartData.map((entry, idx) => (
-                        <Cell key={entry.code} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          )}
-
-          {/* Detay Kırılım Listesi */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
-            {chartData.map((item, idx) => {
-              const pct = totalSum > 0 ? ((item.value / totalSum) * 100).toFixed(1) : '0.0';
-              return (
-                <div key={item.code} className="px-3.5 py-2.5 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 min-w-0 pr-2">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
-                    />
-                    <span className="truncate font-semibold text-slate-700">{item.name}</span>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="font-bold text-slate-900 tabular-nums">₺{formatCurrency(item.value)}</span>
-                    <span className="text-[10px] text-slate-400 ml-1.5">(%{pct})</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
     </div>
   );
 }
 
 // ============================================================================
-// MALİ TABLO ANALİZİ, ORAN ANALİZLERİ VE İŞLETME TAVSİYELERİ
+// MALİ TABLO & ORAN ANALİZİ
 // ============================================================================
 function FinancialAnalysisSection({ engine }) {
-  const { balanceSheet, incomeStatement, cashFlow, currentCash, kdvSummary, dueItems, inventoryValuation } = engine;
+  const bs = engine.balanceSheet;
+  const inc = engine.incomeStatement;
+  const donen = bs.totals['1'] || 0;
+  const kvBorc = bs.totals['3'] || 0;
+  const uvBorc = bs.totals['4'] || 0;
+  const ozKaynak = bs.totals['5'] || 0;
+  const toplamBorc = kvBorc + uvBorc;
 
-  const donenVarlik = balanceSheet.totals['1'] || 0;
-  const kisaVadeliBorc = balanceSheet.totals['3'] || 0;
-  const uzunVadeliBorc = balanceSheet.totals['4'] || 0;
-  const ozKaynak = balanceSheet.totals['5'] || 0;
-  const toplamAktif = balanceSheet.totalAssets || 0;
-  const toplamBorc = kisaVadeliBorc + uzunVadeliBorc;
-
-  // Stok toplamı (15x hesapları)
-  const stokToplami = (balanceSheet.groups['1'] || [])
-    .filter((g) => g.code.startsWith('15'))
-    .reduce((s, g) => s + g.amount, 0);
-
-  // Oranlar
-  const cariOran = kisaVadeliBorc > 0 ? donenVarlik / kisaVadeliBorc : donenVarlik > 0 ? 9.99 : 0;
-  const asitTestOran = kisaVadeliBorc > 0 ? (donenVarlik - stokToplami) / kisaVadeliBorc : donenVarlik > 0 ? 9.99 : 0;
-  const nakitOran = kisaVadeliBorc > 0 ? currentCash / kisaVadeliBorc : currentCash > 0 ? 9.99 : 0;
-
-  const kaldiracOrani = toplamAktif > 0 ? (toplamBorc / toplamAktif) * 100 : 0;
-  const ozKaynakOrani = toplamAktif > 0 ? (ozKaynak / toplamAktif) * 100 : 0;
+  const cariOran = kvBorc > 0 ? donen / kvBorc : donen > 0 ? 9.99 : 0;
+  const nakitOran = kvBorc > 0 ? engine.currentCash / kvBorc : engine.currentCash > 0 ? 9.99 : 0;
   const borcOzKaynak = ozKaynak > 0 ? toplamBorc / ozKaynak : 0;
+  const netKarMarji = inc.totalRevenue > 0 ? (inc.netProfit / inc.totalRevenue) * 100 : 0;
 
-  const netKarMarji = incomeStatement.totalRevenue > 0 ? (incomeStatement.netProfit / incomeStatement.totalRevenue) * 100 : 0;
-  const roe = ozKaynak > 0 ? (incomeStatement.netProfit / ozKaynak) * 100 : 0;
-  const roa = toplamAktif > 0 ? (incomeStatement.netProfit / toplamAktif) * 100 : 0;
+  const ratios = [
+    {
+      label: 'Cari Oran (1 / 3)',
+      value: cariOran.toFixed(2),
+      good: cariOran >= 1.5,
+      desc: 'Kısa vadeli borçları karşılama gücü (İdeal ≥ 1,50)',
+    },
+    {
+      label: 'Nakit Oran',
+      value: nakitOran.toFixed(2),
+      good: nakitOran >= 0.5,
+      desc: 'Sadece hazır nakitle kısa vadeli borç ödeme gücü',
+    },
+    {
+      label: 'Borç / Öz Kaynak',
+      value: `%${(borcOzKaynak * 100).toFixed(1)}`,
+      good: borcOzKaynak <= 0.6,
+      desc: 'Kaldıraç ve borçluluk oranı (İdeal ≤ %60)',
+    },
+    {
+      label: 'Net Kâr / Tasarruf Marjı',
+      value: `%${netKarMarji.toFixed(1)}`,
+      good: netKarMarji >= 15,
+      desc: 'Gelirlerin net tasarrufa dönüşüm oranı',
+    },
+  ];
 
-  // Akıllı İşletme Değerlendirmesi & Tavsiyeler
-  const recommendations = [];
-  if (kisaVadeliBorc > 0 && cariOran < 1.2) {
-    recommendations.push({
-      level: 'warn',
-      title: 'Likidite Riski (Cari Oran Düşük)',
-      text: `Cari oranınız ${cariOran.toFixed(2)} seviyesinde (ideal ≥ 1.50). Kısa vadeli borçları çevirmek için nakit rezervini artırın veya borç vadelerini uzatın.`,
-    });
-  } else {
-    recommendations.push({
-      level: 'good',
-      title: 'Güçlü Kısa Vadeli Ödeme Gücü',
-      text: `Cari oranınız ${cariOran.toFixed(2)} ile sağlıklı bölgede. Kısa vadeli yükümlülüklerinizi karşılayacak dönen varlığınız mevcut.`,
-    });
+  const tips = [];
+  if (cariOran < 1.2 && kvBorc > 0) tips.push('Cari oran 1,20 altında; kısa vadeli borç ödemeleri için nakit rezervi artırılmalı.');
+  if (netKarMarji >= 20) tips.push(`%${netKarMarji.toFixed(1)} tasarruf marjı çok sağlıklı; nakit fazlası yatırım araçlarında değerlendirilebilir.`);
+  if (engine.currentCardDebt > engine.currentCash * 0.4 && engine.currentCardDebt > 0) {
+    tips.push('Kredi kartı borcu (309) mevcut nakdin %40’ını aşıyor; dönem içi harcama limiti kontrol edilmeli.');
   }
-
-  if (kaldiracOrani > 50) {
-    recommendations.push({
-      level: 'warn',
-      title: 'Yüksek Borçluluk (Kaldıraç)',
-      text: `Varlıklarınızın %${kaldiracOrani.toFixed(1)}'i yabancı kaynaklarla finanse ediliyor. Kredi/kart borçlarını azaltıp öz kaynak payını güçlendirin.`,
-    });
-  } else {
-    recommendations.push({
-      level: 'good',
-      title: 'Sağlam Mali Yapı',
-      text: `Öz kaynak oranınız %${ozKaynakOrani.toFixed(1)} ile borç baskısından uzak, dengeli bir sermaye yapısına sahipsiniz.`,
-    });
-  }
-
-  if (netKarMarji < 10) {
-    recommendations.push({
-      level: 'warn',
-      title: 'Kârlılık / Tasarruf Marjı Geliştirilmeli',
-      text: `Net kâr marjınız %${netKarMarji.toFixed(1)}. En büyük gider kalemlerinizi Grafik Raporlar sekmesinden inceleyip maliyet optimizasyonu yapabilirsiniz.`,
-    });
-  } else {
-    recommendations.push({
-      level: 'good',
-      title: 'Yüksek Net Kâr / Tasarruf Performansı',
-      text: `%${netKarMarji.toFixed(1)} net marj ile gelirinizin önemli bir kısmını net varlığa dönüştürüyorsunuz.`,
-    });
-  }
-
-  if (cashFlow.operatingTotal < 0) {
-    recommendations.push({
-      level: 'warn',
-      title: 'Operasyonel Nakit Akışı Negatif',
-      text: `Günlük faaliyetlerden net nakit çıkışı (₺${formatCurrency(cashFlow.operatingTotal)}) var. Alacak tahsilatlarını (120) hızlandırın.`,
-    });
-  }
-
-  const overdueCount = dueItems.filter((d) => d.status === 'gecikmis').length;
-  if (overdueCount > 0) {
-    recommendations.push({
-      level: 'warn',
-      title: `${overdueCount} Adet Vadesi Geçmiş Kayıt`,
-      text: 'Vade Takip sekmesinden geciken tahsilat ve ödemeleri kontrol ederek nakit akışını koruyun.',
-    });
-  }
-
-  if (kdvSummary.tahminiOdenecekKdv > 0) {
-    recommendations.push({
-      level: 'info',
-      title: 'Ay Sonu KDV Ödeme Hazırlığı',
-      text: `₺${formatCurrency(kdvSummary.tahminiOdenecekKdv)} tahmini ödenecek KDV görünüyor. Ay sonunda Dönem Sonu sekmesinden KDV tahakkuk fişini oluşturmayı unutmayın.`,
-    });
-  }
-
-  if (inventoryValuation.lowStockCount > 0) {
-    recommendations.push({
-      level: 'warn',
-      title: `${inventoryValuation.lowStockCount} Ürün Kritik Stok Seviyesinde`,
-      text: 'Stok & Üretim sekmesinden azalan hammadde veya ticari mallar için tedarik planı yapın.',
-    });
-  }
-
-  // Genel Sağlık Skoru (0 - 100)
-  let score = 50;
-  if (cariOran >= 1.5) score += 15;
-  else if (cariOran >= 1.0) score += 7;
-  if (kaldiracOrani <= 40) score += 15;
-  else if (kaldiracOrani <= 60) score += 7;
-  if (netKarMarji >= 15) score += 15;
-  else if (netKarMarji > 0) score += 8;
-  if (cashFlow.operatingTotal >= 0) score += 5;
-  score = Math.min(100, Math.max(15, score));
+  if (tips.length === 0) tips.push('Bilanço ve gelir tablosu dengesi sağlıklı görünüyor.');
 
   return (
     <div className="space-y-3">
-      {/* Mali Sağlık Skoru Özeti */}
-      <div className="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-2xl p-4 flex items-center justify-between">
-        <div>
-          <p className="text-[10px] uppercase tracking-wider text-indigo-300 font-bold">
-            Mali Tablolar Değerlendirme Özeti
-          </p>
-          <p className="text-lg font-extrabold mt-0.5">
-            {score >= 80 ? 'Çok Güçlü' : score >= 60 ? 'Dengeli & Sağlıklı' : 'Dikkat Gerektiriyor'}
-          </p>
-          <p className="text-[11px] text-slate-300 mt-0.5">
-            Bilanço, Gelir Tablosu ve Nakit Akışı verilerine göre
-          </p>
-        </div>
-        <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex flex-col items-center justify-center shrink-0">
-          <span className="text-xl font-black text-emerald-400 tabular-nums">{score}</span>
-          <span className="text-[9px] text-slate-300">/ 100</span>
-        </div>
-      </div>
-
-      {/* Oran Analizleri */}
-      <div className="space-y-2.5">
-        <RatioGroupCard
-          title="1. Likidite Oranları (Ödeme Gücü)"
-          items={[
-            { label: 'Cari Oran (1xx / 3xx)', value: cariOran.toFixed(2), target: 'İdeal ≥ 1.50', ok: cariOran >= 1.5 },
-            { label: 'Asit-Test Oranı', value: asitTestOran.toFixed(2), target: 'İdeal ≥ 1.00', ok: asitTestOran >= 1.0 },
-            { label: 'Nakit Oran', value: nakitOran.toFixed(2), target: 'İdeal ≥ 0.20', ok: nakitOran >= 0.2 },
-          ]}
-        />
-        <RatioGroupCard
-          title="2. Mali Yapı & Borçluluk Oranları"
-          items={[
-            { label: 'Finansal Kaldıraç (Borç/Aktif)', value: `%${kaldiracOrani.toFixed(1)}`, target: 'İdeal ≤ %50', ok: kaldiracOrani <= 50 },
-            { label: 'Öz Kaynak Oranı (5xx/Aktif)', value: `%${ozKaynakOrani.toFixed(1)}`, target: 'İdeal ≥ %50', ok: ozKaynakOrani >= 50 },
-            { label: 'Borç / Öz Kaynak', value: borcOzKaynak.toFixed(2), target: 'İdeal ≤ 1.00', ok: borcOzKaynak <= 1.0 },
-          ]}
-        />
-        <RatioGroupCard
-          title="3. Kârlılık Oranları"
-          items={[
-            { label: 'Net Kâr Marjı', value: `%${netKarMarji.toFixed(1)}`, target: 'Pozitif & Yüksek', ok: netKarMarji >= 10 },
-            { label: 'Öz Kaynak Kârlılığı (ROE)', value: `%${roe.toFixed(1)}`, target: 'Dönem Kârı / 5xx', ok: roe > 0 },
-            { label: 'Aktif Kârlılığı (ROA)', value: `%${roa.toFixed(1)}`, target: 'Dönem Kârı / Aktif', ok: roa > 0 },
-          ]}
-        />
-      </div>
-
-      {/* İşletme İçin Tavsiyeler */}
-      <div className="space-y-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          İşletme İçin Akıllı Tavsiyeler
-        </h3>
-        {recommendations.map((rec, i) => (
-          <div
-            key={i}
-            className={`rounded-2xl p-3.5 border text-xs space-y-1 ${
-              rec.level === 'warn'
-                ? 'bg-rose-50/80 border-rose-200 text-rose-950'
-                : rec.level === 'info'
-                ? 'bg-amber-50/80 border-amber-200 text-amber-950'
-                : 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
-            }`}
-          >
-            <div className="flex items-center gap-1.5 font-bold">
-              {rec.level === 'warn' ? (
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-              ) : (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              )}
-              <span>{rec.title}</span>
-            </div>
-            <p className="text-[11px] leading-relaxed opacity-90">{rec.text}</p>
+      <div className="grid grid-cols-2 gap-2.5">
+        {ratios.map((r) => (
+          <div key={r.label} className="bg-white rounded-2xl p-3 border border-slate-200/80 space-y-1">
+            <p className="text-[10px] font-bold text-slate-500">{r.label}</p>
+            <p className={`text-lg font-extrabold tabular-nums ${r.good ? 'text-emerald-600' : 'text-amber-600'}`}>
+              {r.value}
+            </p>
+            <p className="text-[9px] text-slate-400 leading-snug">{r.desc}</p>
           </div>
         ))}
       </div>
-    </div>
-  );
-}
 
-function RatioGroupCard({ title, items }) {
-  return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-      <div className="bg-slate-50 px-3.5 py-2 border-b border-slate-100">
-        <span className="text-xs font-bold text-slate-800">{title}</span>
-      </div>
-      <div className="divide-y divide-slate-100">
-        {items.map((it) => (
-          <div key={it.label} className="px-3.5 py-2.5 flex items-center justify-between text-xs">
-            <div>
-              <p className="font-semibold text-slate-700">{it.label}</p>
-              <p className="text-[10px] text-slate-400">{it.target}</p>
-            </div>
-            <span
-              className={`font-extrabold tabular-nums px-2 py-0.5 rounded-lg ${
-                it.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-              }`}
-            >
-              {it.value}
-            </span>
-          </div>
+      <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2">
+        <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+          <Sparkles className="w-4 h-4 text-amber-500" />
+          <span>Akıllı Finansal Tavsiyeler</span>
+        </p>
+        {tips.map((t, i) => (
+          <p key={i} className="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-xl leading-relaxed">
+            • {t}
+          </p>
         ))}
       </div>
     </div>
@@ -5921,7 +6667,7 @@ function RatioGroupCard({ title, items }) {
 }
 
 // ============================================================================
-// STOK TAKİBİ, ENVANTER YÖNTEMLERİ (FIFO/LIFO/AVG), SMM VE ÜRETİM (BOM)
+// STOK TAKİBİ, ENVANTER & ÜRETİM (BOM)
 // ============================================================================
 function InventoryAndProductionSection({
   inventory,
@@ -5929,93 +6675,3810 @@ function InventoryAndProductionSection({
   valuation,
   onAddItem,
   onStockTransaction,
-  onAddRecipe,
   onExecuteProduction,
 }) {
-  const [innerTab, setInnerTab] = useState('envanter'); // envanter | hareket | uretim
-  const [newItem, setNewItem] = useState({ code: '', name: '', category: 'ticari', unit: 'adet', salePrice: '', minStock: '5' });
-  const [tx, setTx] = useState({
+  const [innerTab, setInnerTab] = useState('stoklar');
+  const [itemForm, setItemForm] = useState({ code: '', name: '', category: 'ticari', unit: 'adet', salePrice: '', minStock: '5' });
+  const [txForm, setTxForm] = useState({
     itemId: inventory.items[0]?.id || '',
     type: 'in',
-    qty: '',
+    qty: '1',
     unitCost: '',
     unitPrice: '',
     vatRate: '20',
     note: '',
     postVoucher: true,
   });
-
-  // Üretim / Reçete (BOM) State
-  const mamulItems = inventory.items.filter((i) => i.category === 'mamul');
-  const rawItems = inventory.items.filter((i) => i.category !== 'mamul');
-  const [recipeForm, setRecipeForm] = useState({
-    productId: mamulItems[0]?.id || '',
-    name: '',
-    overheadPerUnit: '0',
-    components: [{ itemId: rawItems[0]?.id || '', qtyPerUnit: '' }],
-  });
-  const [prodQtyMap, setProdQtyMap] = useState({});
+  const [prodRecipeId, setProdRecipeId] = useState((inventory.recipes || [])[0]?.id || '');
+  const [prodQty, setProdQty] = useState('10');
   const [prodPostVoucher, setProdPostVoucher] = useState(true);
-
-  const handleMethodChange = (method) => {
-    setInventory((prev) => ({ ...prev, valuationMethod: method }));
-  };
 
   return (
     <div className="space-y-3">
-      {/* Üst Envanter & SMM Özet Kartı */}
-      <div className="bg-slate-900 text-white rounded-2xl p-4 space-y-2.5">
+      <div className="bg-slate-900 text-white rounded-2xl p-3.5 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold">ENVANTER & SMM ÖZETİ</span>
-          <div className="flex bg-white/10 rounded-lg p-0.5">
+          <span className="text-[10px] font-bold text-slate-400 uppercase">Envanter Değerleme Yöntemi</span>
+          <div className="flex gap-1">
             {['FIFO', 'LIFO', 'AVG'].map((m) => (
               <button
                 key={m}
-                onClick={() => handleMethodChange(m)}
-                className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
-                  inventory.valuationMethod === m ? 'bg-emerald-500 text-slate-950' : 'text-slate-300'
+                onClick={() => setInventory((p) => ({ ...p, valuationMethod: m }))}
+                className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                  inventory.valuationMethod === m ? 'bg-emerald-500 text-slate-950' : 'bg-white/10 text-slate-300'
                 }`}
               >
-                {m === 'AVG' ? 'Ort.' : m}
+                {m}
               </button>
             ))}
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2 text-center pt-1">
+          <div>
+            <p className="text-[9px] text-slate-400">Stok Değeri</p>
+            <p className="text-xs font-extrabold text-emerald-400 tabular-nums">₺{formatCurrency(valuation.totalInventoryValue)}</p>
+          </div>
+          <div>
+            <p className="text-[9px] text-slate-400">SMM ({valuation.method})</p>
+            <p className="text-xs font-extrabold text-amber-300 tabular-nums">₺{formatCurrency(valuation.totalCogs)}</p>
+          </div>
+          <div>
+            <p className="text-[9px] text-slate-400">Brüt Kâr</p>
+            <p className="text-xs font-extrabold text-indigo-300 tabular-nums">₺{formatCurrency(valuation.totalGrossProfit)}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1 bg-slate-200/70 p-1 rounded-xl">
+        {[
+          { id: 'stoklar', label: 'Stok Kartları' },
+          { id: 'hareket', label: 'Alış / Satış' },
+          { id: 'uretim', label: 'Üretim (BOM)' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setInnerTab(t.id)}
+            className={`py-1.5 rounded-lg text-[10px] font-bold ${
+              innerTab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {innerTab === 'stoklar' && (
+        <div className="space-y-3">
+          <div className="space-y-2">
+            {valuation.itemList.map((st) => (
+              <div key={st.id} className="bg-white rounded-2xl p-3 border border-slate-200/80 space-y-1">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="font-bold text-slate-900">
+                    <span className="font-mono text-indigo-700 mr-1.5">{st.code}</span>
+                    {st.name}
+                  </span>
+                  <span className={`font-extrabold tabular-nums ${st.isLowStock ? 'text-rose-600' : 'text-emerald-700'}`}>
+                    {st.currentQty.toFixed(2)} {st.unit}
+                  </span>
+                </div>
+                <div className="flex justify-between text-[10px] text-slate-500">
+                  <span>Birim Maliyet: ₺{formatCurrency(st.unitCost)}</span>
+                  <span>Toplam: ₺{formatCurrency(st.totalValue)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (onAddItem(itemForm)) {
+                setItemForm({ code: '', name: '', category: 'ticari', unit: 'adet', salePrice: '', minStock: '5' });
+              }
+            }}
+            className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2"
+          >
+            <p className="text-xs font-bold text-slate-900">+ Yeni Stok Kartı</p>
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                value={itemForm.code}
+                onChange={(e) => setItemForm((p) => ({ ...p, code: e.target.value }))}
+                placeholder="Kod (TM-02)"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+              />
+              <input
+                type="text"
+                value={itemForm.name}
+                onChange={(e) => setItemForm((p) => ({ ...p, name: e.target.value }))}
+                placeholder="Stok Adı"
+                className="col-span-2 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                value={itemForm.category}
+                onChange={(e) => setItemForm((p) => ({ ...p, category: e.target.value }))}
+                className="px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-bold"
+              >
+                <option value="ticari">153 Ticari</option>
+                <option value="hammadde">150 Hammadde</option>
+                <option value="mamul">152 Mamul</option>
+              </select>
+              <input
+                type="text"
+                value={itemForm.unit}
+                onChange={(e) => setItemForm((p) => ({ ...p, unit: e.target.value }))}
+                placeholder="Birim"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+              />
+              <input
+                type="number"
+                value={itemForm.salePrice}
+                onChange={(e) => setItemForm((p) => ({ ...p, salePrice: e.target.value }))}
+                placeholder="Satış ₺"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+              />
+            </div>
+            <button type="submit" className="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">
+              Stok Kartını Ekle
+            </button>
+          </form>
+        </div>
+      )}
+
+      {innerTab === 'hareket' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onStockTransaction({
+              ...txForm,
+              itemId: txForm.itemId || inventory.items[0]?.id,
+            });
+          }}
+          className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-2.5"
+        >
+          <p className="text-xs font-bold text-slate-900">Stok Alış / Satış (Otomatik SMM)</p>
+          <select
+            value={txForm.itemId || inventory.items[0]?.id || ''}
+            onChange={(e) => setTxForm((p) => ({ ...p, itemId: e.target.value }))}
+            className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+          >
+            {inventory.items.map((it) => (
+              <option key={it.id} value={it.id}>
+                {it.code} - {it.name}
+              </option>
+            ))}
+          </select>
+          <div className="grid grid-cols-3 gap-2">
+            <select
+              value={txForm.type}
+              onChange={(e) => setTxForm((p) => ({ ...p, type: e.target.value }))}
+              className="px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+            >
+              <option value="in">Alış (+)</option>
+              <option value="out">Satış (-)</option>
+            </select>
+            <input
+              type="number"
+              step="0.01"
+              value={txForm.qty}
+              onChange={(e) => setTxForm((p) => ({ ...p, qty: e.target.value }))}
+              placeholder="Miktar"
+              className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+            />
+            <input
+              type="number"
+              step="0.01"
+              value={txForm.type === 'in' ? txForm.unitCost : txForm.unitPrice}
+              onChange={(e) =>
+                setTxForm((p) =>
+                  p.type === 'in' ? { ...p, unitCost: e.target.value } : { ...p, unitPrice: e.target.value }
+                )
+              }
+              placeholder={txForm.type === 'in' ? 'Birim Maliyet' : 'Satış Fiyatı'}
+              className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+            />
+          </div>
+          <label className="flex items-center justify-between text-[11px] text-slate-600">
+            <span>TDHP Yevmiye + SMM Fişi Otomatik Kesilsin</span>
+            <input
+              type="checkbox"
+              checked={txForm.postVoucher}
+              onChange={(e) => setTxForm((p) => ({ ...p, postVoucher: e.target.checked }))}
+              className="w-4 h-4 accent-emerald-600"
+            />
+          </label>
+          <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+            Stok Hareketini Kaydet
+          </button>
+        </form>
+      )}
+
+      {innerTab === 'uretim' && (
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3">
+          <p className="text-xs font-bold text-slate-900">Üretim Emri Çalıştır (Reçete / BOM)</p>
+          {(inventory.recipes || []).length === 0 ? (
+            <p className="text-xs text-slate-400">Kayıtlı üretim reçetesi bulunmuyor.</p>
+          ) : (
+            <>
+              <select
+                value={prodRecipeId || inventory.recipes[0]?.id || ''}
+                onChange={(e) => setProdRecipeId(e.target.value)}
+                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+              >
+                {inventory.recipes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  value={prodQty}
+                  onChange={(e) => setProdQty(e.target.value)}
+                  placeholder="Üretim Adedi"
+                  className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                />
+                <button
+                  onClick={() =>
+                    onExecuteProduction({
+                      recipeId: prodRecipeId || inventory.recipes[0]?.id,
+                      produceQty: prodQty,
+                      postVoucher: prodPostVoucher,
+                    })
+                  }
+                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold"
+                >
+                  Üretimi Başlat
+                </button>
+              </div>
+              <label className="flex items-center justify-between text-[11px] text-slate-600">
+                <span>152 Mamul / 150 Hammadde Yevmiye Fişi Kes</span>
+                <input
+                  type="checkbox"
+                  checked={prodPostVoucher}
+                  onChange={(e) => setProdPostVoucher(e.target.checked)}
+                  className="w-4 h-4 accent-indigo-600"
+                />
+              </label>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// BAĞIMSIZ ZİRVE TİPİ SGK & BORDRO MODÜLÜ (İŞKUR / SGK CANLI KATALOG DESTEKLİ)
+// ============================================================================
+function StandalonePayrollModule({
+  companyName,
+  payroll,
+  setPayroll,
+  iskurCatalog = ISKUR_PROFESSION_CODES,
+  naceCatalog = SGK_ISKOLU_LIST,
+  onSyncIskur,
+  onSyncNace,
+  onImportIskurFile,
+  onImportNaceFile,
+  onPostPayrollVoucher,
+  onAppendAutoVoucher,
+  onOpenPrintPreview,
+  onBack,
+  showToast,
+}) {
+  const [innerTab, setInnerTab] = useState('puantaj');
+  const [payrollMonth, setPayrollMonth] = useState(getCurrentMonthPrefix());
+  const [carryCumulative, setCarryCumulative] = useState(true);
+  const [weekendMode, setWeekendMode] = useState('sun');
+  const [expandedAttEmpId, setExpandedAttEmpId] = useState(null);
+  const [paintCode, setPaintCode] = useState('N');
+  const [syncingIskur, setSyncingIskur] = useState(false);
+  const [syncingNace, setSyncingNace] = useState(false);
+  const iskurFileRef = useRef(null);
+  const naceFileRef = useRef(null);
+
+  const monthSummary = useMemo(
+    () => calculatePayrollSummary(payroll, payrollMonth),
+    [payroll, payrollMonth]
+  );
+  const { workplace, params, rows, totals, hasAttendanceForMonth } = monthSummary;
+  const allEmployees = payroll?.employees || [];
+  const isMonthLocked = (payroll?.lockedMonths || []).includes(payrollMonth);
+  const savedMonths = Object.keys(payroll?.monthlyAttendances || {}).sort().reverse();
+
+  const monthCalendarMeta = useMemo(() => {
+    const [y, m] = payrollMonth.split('-').map(Number);
+    const daysCount = getMonthDaysCount(payrollMonth);
+    const firstDow = new Date(y, m - 1, 1).getDay();
+    const leadingBlanks = firstDow === 0 ? 6 : firstDow - 1;
+    const holidays = [];
+    for (let d = 1; d <= daysCount; d++) {
+      const h = getHolidayInfo(payrollMonth, d);
+      if (h) holidays.push({ day: d, ...h });
+    }
+    return { daysCount, leadingBlanks, holidays };
+  }, [payrollMonth]);
+
+  const missingEmployeesInMonth = useMemo(() => {
+    const existingIds = new Set(rows.map((r) => r.id));
+    return allEmployees.filter((e) => !existingIds.has(e.id));
+  }, [allEmployees, rows]);
+
+  const [showSicilForm, setShowSicilForm] = useState(false);
+  const [editingEmpId, setEditingEmpId] = useState(null);
+  const [iskurSearch, setIskurSearch] = useState('');
+  const [empForm, setEmpForm] = useState({
+    name: '',
+    tcNo: '',
+    role: '',
+    professionCode: '',
+    iban: '',
+    phone: '',
+    contractType: 'Belirsiz Süreli',
+    startDate: new Date().toISOString().split('T')[0],
+    exitDate: '',
+    department: 'uretim',
+    status: 'normal',
+    lawCode: '05510',
+    salaryType: 'brut',
+    amount: '',
+    mealAllowance: '0',
+    transportAllowance: '0',
+    besDeduction: false,
+    privateHealthInsurance: '0',
+    alimony: '0',
+    disabilityDegree: '0',
+    cumulativeTaxBase: '0',
+  });
+
+  const filteredIskur = useMemo(() => {
+    const q = iskurSearch.trim().toLowerCase();
+    if (!q) return iskurCatalog;
+    return iskurCatalog.filter(
+      (x) => x.code.toLowerCase().includes(q) || x.title.toLowerCase().includes(q)
+    );
+  }, [iskurSearch, iskurCatalog]);
+
+  const [raisePct, setRaisePct] = useState('25');
+
+  const buildDefaultAttendanceForEmp = (emp, wkMode = weekendMode) => {
+    const grid = buildCalendarAttendanceGrid(payrollMonth, wkMode);
+    const stats = summarizeAttendanceGrid(grid, payrollMonth);
+    return {
+      days: stats.sgkDays,
+      weekendDays: stats.counts.T,
+      overtimeHours50: 0,
+      overtimeHours100: 0,
+      overtimeHoursHoliday: 0,
+      overtimeHoursNight: 0,
+      missingHours: 0,
+      bonus: 0,
+      mealAllowance: Number(emp.mealAllowance) || 0,
+      transportAllowance: Number(emp.transportAllowance) || 0,
+      familyAllowance: 0,
+      advanceDeduction: 0,
+      otherDeduction: 0,
+      missingDayReason: stats.suggestedMissingCode,
+      weekendMode: wkMode,
+      dailyGrid: grid,
+    };
+  };
+
+  const handleCreateOrResetMonthAttendance = () => {
+    if (isMonthLocked) {
+      showToast(`${payrollMonth} dönemi kilitli, önce kilidi açın.`, 'error');
+      return;
+    }
+    if (allEmployees.length === 0) {
+      showToast('Önce Sicil Kartları sekmesinden personel ekleyin.', 'error');
+      return;
+    }
+    const newMonthMap = {};
+    allEmployees.forEach((emp) => {
+      newMonthMap[emp.id] = buildDefaultAttendanceForEmp(emp, weekendMode);
+    });
+    setPayroll((prev) => ({
+      ...prev,
+      monthlyAttendances: {
+        ...(prev.monthlyAttendances || {}),
+        [payrollMonth]: newMonthMap,
+      },
+    }));
+    showToast(
+      `${payrollMonth} otomatik takvim puantajı (${monthCalendarMeta.daysCount} gün, ${monthCalendarMeta.holidays.length} bayram) oluşturuldu.`
+    );
+  };
+
+  const handleAddSingleEmpToMonth = (emp) => {
+    if (isMonthLocked) {
+      showToast('Kilitli döneme personel eklenemez.', 'error');
+      return;
+    }
+    setPayroll((prev) => {
+      const monthObj = { ...((prev.monthlyAttendances || {})[payrollMonth] || {}) };
+      monthObj[emp.id] = buildDefaultAttendanceForEmp(emp, weekendMode);
+      return {
+        ...prev,
+        monthlyAttendances: { ...(prev.monthlyAttendances || {}), [payrollMonth]: monthObj },
+      };
+    });
+    setExpandedAttEmpId(emp.id);
+    showToast(`${emp.name} ${payrollMonth} puantajına eklendi.`);
+  };
+
+  const handleResetSingleEmpAttendance = (emp) => {
+    if (isMonthLocked) {
+      showToast('Kilitli dönem değiştirilemez.', 'error');
+      return;
+    }
+    setPayroll((prev) => {
+      const monthObj = { ...((prev.monthlyAttendances || {})[payrollMonth] || {}) };
+      monthObj[emp.id] = buildDefaultAttendanceForEmp(emp, weekendMode);
+      return {
+        ...prev,
+        monthlyAttendances: { ...(prev.monthlyAttendances || {}), [payrollMonth]: monthObj },
+      };
+    });
+    showToast(`${emp.name} puantajı gerçek takvime göre sıfırlandı.`);
+  };
+
+  const handleDeleteSingleEmpAttendance = (empId, empName) => {
+    if (isMonthLocked) {
+      showToast('Kilitli dönemden personel silinemez.', 'error');
+      return;
+    }
+    setPayroll((prev) => {
+      const monthObj = { ...((prev.monthlyAttendances || {})[payrollMonth] || {}) };
+      delete monthObj[empId];
+      const nextAll = { ...(prev.monthlyAttendances || {}) };
+      if (Object.keys(monthObj).length === 0) delete nextAll[payrollMonth];
+      else nextAll[payrollMonth] = monthObj;
+      return { ...prev, monthlyAttendances: nextAll };
+    });
+    if (expandedAttEmpId === empId) setExpandedAttEmpId(null);
+    showToast(`${empName} bu dönemin puantajından silindi (sicil kartı korundu).`);
+  };
+
+  const handleDeleteMonthAttendance = () => {
+    if (isMonthLocked) {
+      showToast('Kilitli dönem silinemez.', 'error');
+      return;
+    }
+    setPayroll((prev) => {
+      const next = { ...(prev.monthlyAttendances || {}) };
+      delete next[payrollMonth];
+      return { ...prev, monthlyAttendances: next };
+    });
+    setExpandedAttEmpId(null);
+    showToast(`${payrollMonth} dönemi puantaj kaydı tamamen silindi.`);
+  };
+
+  const toggleLockMonth = () => {
+    setPayroll((prev) => {
+      const current = prev.lockedMonths || [];
+      const exists = current.includes(payrollMonth);
+      return {
+        ...prev,
+        lockedMonths: exists ? current.filter((m) => m !== payrollMonth) : [...current, payrollMonth],
+      };
+    });
+    showToast(isMonthLocked ? `${payrollMonth} kilidi açıldı.` : `${payrollMonth} dönemi kilitlendi.`);
+  };
+
+  const updateAttendanceField = (empId, patch) => {
+    if (isMonthLocked) {
+      showToast('Kilitli dönem puantajı düzenlenemez.', 'error');
+      return;
+    }
+    setPayroll((prev) => {
+      const monthObj = { ...((prev.monthlyAttendances || {})[payrollMonth] || {}) };
+      const curr = monthObj[empId] || {};
+      monthObj[empId] = { ...curr, ...patch };
+      return {
+        ...prev,
+        monthlyAttendances: { ...(prev.monthlyAttendances || {}), [payrollMonth]: monthObj },
+      };
+    });
+  };
+
+  const handlePaintAttendanceDay = (empId, dayIndex) => {
+    if (isMonthLocked) {
+      showToast('Kilitli dönem puantajı değiştirilemez.', 'error');
+      return;
+    }
+    setPayroll((prev) => {
+      const monthObj = { ...((prev.monthlyAttendances || {})[payrollMonth] || {}) };
+      const curr = monthObj[empId];
+      if (!curr) return prev;
+      const grid = [
+        ...(Array.isArray(curr.dailyGrid) && curr.dailyGrid.length >= 28
+          ? curr.dailyGrid
+          : buildCalendarAttendanceGrid(payrollMonth, curr.weekendMode || weekendMode)),
+      ];
+      grid[dayIndex] = paintCode;
+      const stats = summarizeAttendanceGrid(grid, payrollMonth);
+      monthObj[empId] = {
+        ...curr,
+        dailyGrid: grid,
+        days: stats.sgkDays,
+        weekendDays: stats.counts.T,
+        missingDayReason: stats.missingDays > 0 ? curr.missingDayReason || stats.suggestedMissingCode : '',
+      };
+      return {
+        ...prev,
+        monthlyAttendances: { ...(prev.monthlyAttendances || {}), [payrollMonth]: monthObj },
+      };
+    });
+  };
+
+  const resetEmpForm = () => {
+    setEditingEmpId(null);
+    setIskurSearch('');
+    setEmpForm({
+      name: '',
+      tcNo: '',
+      role: '',
+      professionCode: '',
+      iban: '',
+      phone: '',
+      contractType: 'Belirsiz Süreli',
+      startDate: new Date().toISOString().split('T')[0],
+      exitDate: '',
+      department: 'uretim',
+      status: 'normal',
+      lawCode: '05510',
+      salaryType: 'brut',
+      amount: '',
+      mealAllowance: '0',
+      transportAllowance: '0',
+      besDeduction: false,
+      privateHealthInsurance: '0',
+      alimony: '0',
+      disabilityDegree: '0',
+      cumulativeTaxBase: '0',
+    });
+  };
+
+  const handleSaveEmployee = (e) => {
+    e.preventDefault();
+    if (!empForm.name.trim() || !(parseFloat(empForm.amount) > 0)) {
+      showToast('Ad Soyad ve geçerli sözleşme ücreti zorunludur.', 'error');
+      return;
+    }
+    const isRet = empForm.status === 'emekli' || empForm.status === 'emekli_kapici';
+    const payload = {
+      id: editingEmpId || `emp-${Date.now()}`,
+      name: empForm.name.trim(),
+      tcNo: empForm.tcNo.trim(),
+      role: empForm.role.trim() || 'Personel',
+      professionCode: empForm.professionCode.trim(),
+      iban: empForm.iban.trim(),
+      phone: empForm.phone.trim(),
+      contractType: empForm.contractType,
+      startDate: empForm.startDate,
+      exitDate: empForm.exitDate,
+      department: empForm.department,
+      status: empForm.status,
+      lawCode: isRet ? 'SGDP' : empForm.lawCode,
+      salaryType: empForm.salaryType,
+      amount: parseFloat(empForm.amount),
+      mealAllowance: parseFloat(empForm.mealAllowance) || 0,
+      transportAllowance: parseFloat(empForm.transportAllowance) || 0,
+      besDeduction: empForm.besDeduction,
+      privateHealthInsurance: parseFloat(empForm.privateHealthInsurance) || 0,
+      alimony: parseFloat(empForm.alimony) || 0,
+      disabilityDegree: parseInt(empForm.disabilityDegree, 10) || 0,
+      cumulativeTaxBase: parseFloat(empForm.cumulativeTaxBase) || 0,
+      apply5510: !isRet && empForm.lawCode === '05510',
+    };
+
+    setPayroll((prev) => ({
+      ...prev,
+      employees: editingEmpId
+        ? prev.employees.map((x) => (x.id === editingEmpId ? { ...x, ...payload } : x))
+        : [...prev.employees, { ...payload, garnishments: [] }],
+    }));
+    showToast(editingEmpId ? 'Sicil kartı güncellendi.' : `${payload.name} sicil kartı eklendi.`);
+    resetEmpForm();
+    setShowSicilForm(false);
+  };
+
+  const handleEditEmployee = (emp) => {
+    setEditingEmpId(emp.id);
+    setShowSicilForm(true);
+    setEmpForm({
+      name: emp.name || '',
+      tcNo: emp.tcNo || '',
+      role: emp.role || '',
+      professionCode: emp.professionCode || '',
+      iban: emp.iban || '',
+      phone: emp.phone || '',
+      contractType: emp.contractType || 'Belirsiz Süreli',
+      startDate: emp.startDate || '',
+      exitDate: emp.exitDate || '',
+      department: emp.department || 'uretim',
+      status: emp.status || 'normal',
+      lawCode: emp.lawCode || '05510',
+      salaryType: emp.salaryType || 'brut',
+      amount: String(emp.amount || ''),
+      mealAllowance: String(emp.mealAllowance || 0),
+      transportAllowance: String(emp.transportAllowance || 0),
+      besDeduction: Boolean(emp.besDeduction),
+      privateHealthInsurance: String(emp.privateHealthInsurance || 0),
+      alimony: String(emp.alimony || 0),
+      disabilityDegree: String(emp.disabilityDegree || 0),
+      cumulativeTaxBase: String(emp.cumulativeTaxBase || 0),
+    });
+  };
+
+  const handleDeleteEmployee = (id) => {
+    setPayroll((prev) => {
+      const nextAtt = { ...(prev.monthlyAttendances || {}) };
+      Object.keys(nextAtt).forEach((m) => {
+        if (nextAtt[m] && nextAtt[m][id]) {
+          const copy = { ...nextAtt[m] };
+          delete copy[id];
+          nextAtt[m] = copy;
+        }
+      });
+      return {
+        ...prev,
+        employees: (prev.employees || []).filter((e) => e.id !== id),
+        monthlyAttendances: nextAtt,
+      };
+    });
+    if (editingEmpId === id) {
+      resetEmpForm();
+      setShowSicilForm(false);
+    }
+    showToast('Personel sicil kartı silindi.');
+  };
+
+  const handleBulkRaise = () => {
+    const pct = parseFloat(raisePct);
+    if (!Number.isFinite(pct) || pct === 0) {
+      showToast('Geçerli bir zam oranı (%) girin.', 'error');
+      return;
+    }
+    setPayroll((prev) => ({
+      ...prev,
+      employees: (prev.employees || []).map((emp) => ({
+        ...emp,
+        amount: Number(((Number(emp.amount) || 0) * (1 + pct / 100)).toFixed(2)),
+      })),
+    }));
+    showToast(`Tüm sicil kartlarına %${pct} ücret artışı uygulandı.`);
+  };
+
+  const [selectedGarnishEmpId, setSelectedGarnishEmpId] = useState(allEmployees[0]?.id || '');
+  const [garnishForm, setGarnishForm] = useState({
+    fileNo: '',
+    office: '',
+    creditor: '',
+    totalDebt: '',
+    mode: 'ratio',
+    ratePct: '25',
+    fixedAmount: '',
+    priority: '1',
+    iban: '',
+  });
+
+  const handleAddGarnishment = (e) => {
+    e.preventDefault();
+    const targetId = selectedGarnishEmpId || allEmployees[0]?.id;
+    const debt = parseFloat(garnishForm.totalDebt) || 0;
+    if (!targetId || !garnishForm.fileNo.trim() || debt <= 0) {
+      showToast('Personel, dosya no ve toplam borç tutarı zorunludur.', 'error');
+      return;
+    }
+    const newG = {
+      id: `grn-${Date.now()}`,
+      fileNo: garnishForm.fileNo.trim(),
+      office: garnishForm.office.trim() || 'İcra Dairesi',
+      creditor: garnishForm.creditor.trim() || 'Alacaklı',
+      totalDebt: debt,
+      paidAmount: 0,
+      mode: garnishForm.mode,
+      ratePct: parseFloat(garnishForm.ratePct) || 25,
+      fixedAmount: parseFloat(garnishForm.fixedAmount) || 0,
+      priority: parseInt(garnishForm.priority, 10) || 1,
+      iban: garnishForm.iban.trim(),
+    };
+    setPayroll((prev) => ({
+      ...prev,
+      employees: (prev.employees || []).map((emp) =>
+        emp.id === targetId
+          ? { ...emp, garnishments: [...(emp.garnishments || []), newG] }
+          : emp
+      ),
+    }));
+    setGarnishForm({
+      fileNo: '',
+      office: '',
+      creditor: '',
+      totalDebt: '',
+      mode: 'ratio',
+      ratePct: '25',
+      fixedAmount: '',
+      priority: '1',
+      iban: '',
+    });
+    showToast(`${newG.fileNo} icra dosyası personele eklendi.`);
+  };
+
+  const handleDeleteGarnishment = (empId, garnishId) => {
+    setPayroll((prev) => ({
+      ...prev,
+      employees: (prev.employees || []).map((emp) =>
+        emp.id === empId
+          ? { ...emp, garnishments: (emp.garnishments || []).filter((g) => g.id !== garnishId) }
+          : emp
+      ),
+    }));
+    showToast('İcra dosyası silindi.');
+  };
+
+  const handleRecordGarnishmentPayment = (empId, garnishId, amount) => {
+    const payAmt = Number(amount) || 0;
+    if (payAmt <= 0) return;
+    setPayroll((prev) => ({
+      ...prev,
+      employees: (prev.employees || []).map((emp) =>
+        emp.id === empId
+          ? {
+              ...emp,
+              garnishments: (emp.garnishments || []).map((g) =>
+                g.id === garnishId
+                  ? {
+                      ...g,
+                      paidAmount: Number(
+                        Math.min(Number(g.totalDebt) || 0, (Number(g.paidAmount) || 0) + payAmt).toFixed(2)
+                      ),
+                    }
+                  : g
+              ),
+            }
+          : emp
+      ),
+    }));
+    showToast(`₺${formatCurrency(payAmt)} icra tahsilatı işlendi.`);
+  };
+
+  const [sevEmpId, setSevEmpId] = useState(allEmployees[0]?.id || '');
+  const [sevExitDate, setSevExitDate] = useState(new Date().toISOString().split('T')[0]);
+  const [sevExtraMonthly, setSevExtraMonthly] = useState('0');
+  const [sevIncludeNotice, setSevIncludeNotice] = useState(true);
+
+  const severanceCalc = useMemo(() => {
+    const emp = allEmployees.find((e) => e.id === (sevEmpId || allEmployees[0]?.id));
+    if (!emp || !emp.startDate || !sevExitDate) return null;
+    const start = new Date(emp.startDate + 'T00:00:00');
+    const end = new Date(sevExitDate + 'T00:00:00');
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return null;
+
+    const totalDays = Math.floor((end - start) / (1000 * 60 * 60 * 24));
+    const years = Math.floor(totalDays / 365);
+    const months = Math.floor((totalDays % 365) / 30);
+    const days = (totalDays % 365) % 30;
+
+    const matchedRow = rows.find((r) => r.id === emp.id);
+    const baseGross = matchedRow?.baseGross || Number(emp.amount) || 0;
+    const extra = parseFloat(sevExtraMonthly) || 0;
+    const dressedGross = baseGross + (Number(emp.mealAllowance) || 0) + (Number(emp.transportAllowance) || 0) + extra;
+
+    const ceiling = Number(params.severanceCeiling) || 46655.43;
+    const stampRate = Number(params.stampTaxRate) || 0.00759;
+    const eligibleForSeverance = totalDays >= 365;
+    const severanceBase = Math.min(dressedGross, ceiling);
+    const grossSeverance = eligibleForSeverance ? severanceBase * (totalDays / 365) : 0;
+    const severanceStamp = grossSeverance * stampRate;
+    const netSeverance = grossSeverance - severanceStamp;
+
+    let noticeWeeks = 2;
+    if (totalDays >= 1095) noticeWeeks = 8;
+    else if (totalDays >= 547) noticeWeeks = 6;
+    else if (totalDays >= 180) noticeWeeks = 4;
+
+    const grossNotice = sevIncludeNotice ? (dressedGross / 30) * (noticeWeeks * 7) : 0;
+    const noticeIncomeTax = sevIncludeNotice
+      ? calcProgressiveIncomeTax(grossNotice, Number(emp.cumulativeTaxBase) || 0, params)
+      : 0;
+    const noticeStamp = grossNotice * stampRate;
+    const netNotice = Math.max(0, grossNotice - noticeIncomeTax - noticeStamp);
+
+    return {
+      emp,
+      totalDays,
+      years,
+      months,
+      days,
+      dressedGross,
+      ceiling,
+      severanceBase,
+      eligibleForSeverance,
+      grossSeverance,
+      severanceStamp,
+      netSeverance,
+      noticeWeeks,
+      grossNotice,
+      noticeIncomeTax,
+      noticeStamp,
+      netNotice,
+      totalNetPayable: netSeverance + netNotice,
+      totalTaxPayable: severanceStamp + noticeIncomeTax + noticeStamp,
+    };
+  }, [allEmployees, sevEmpId, sevExitDate, sevExtraMonthly, sevIncludeNotice, rows, params]);
+
+  const handlePostSeveranceVoucher = () => {
+    if (!severanceCalc || severanceCalc.totalNetPayable <= 0) {
+      showToast('Kesilecek tazminat tutarı bulunmuyor.', 'error');
+      return;
+    }
+    const totalGross = Number((severanceCalc.grossSeverance + severanceCalc.grossNotice).toFixed(2));
+    const totalNet = Number(severanceCalc.totalNetPayable.toFixed(2));
+    const totalTax = Number((totalGross - totalNet).toFixed(2));
+    const expCode = severanceCalc.emp.department === 'uretim' ? '720.01' : '770.08';
+
+    const lines = [
+      {
+        accountCode: expCode,
+        description: `${severanceCalc.emp.name} kıdem & ihbar tazminatı gideri`,
+        debit: totalGross,
+        credit: 0,
+      },
+      {
+        accountCode: '335.01',
+        description: `${severanceCalc.emp.name} ödenecek net tazminat`,
+        debit: 0,
+        credit: totalNet,
+      },
+    ];
+    if (totalTax > 0) {
+      lines.push({
+        accountCode: '360.02',
+        description: `${severanceCalc.emp.name} tazminat vergi kesintileri (GV+DV)`,
+        debit: 0,
+        credit: totalTax,
+      });
+    }
+    const created = onAppendAutoVoucher({
+      date: sevExitDate,
+      type: 'Mahsup',
+      description: `Kıdem & İhbar Tazminatı Tahakkuku: ${severanceCalc.emp.name}`,
+      lines,
+    });
+    if (created) {
+      showToast(`#${created.voucherNo} Kıdem & İhbar Tazminatı fişi kesildi.`);
+    }
+  };
+
+  const [leaveForm, setLeaveForm] = useState({
+    employeeId: allEmployees[0]?.id || '',
+    startDate: new Date().toISOString().split('T')[0],
+    days: '1',
+    type: 'Yıllık İzin',
+    note: '',
+  });
+
+  const handleAddLeaveRecord = (e) => {
+    e.preventDefault();
+    const empId = leaveForm.employeeId || allEmployees[0]?.id;
+    const d = parseInt(leaveForm.days, 10) || 0;
+    if (!empId || d <= 0) {
+      showToast('Personel ve geçerli izin günü girin.', 'error');
+      return;
+    }
+    const newLeave = {
+      id: `lv-${Date.now()}`,
+      employeeId: empId,
+      startDate: leaveForm.startDate,
+      days: d,
+      type: leaveForm.type,
+      note: leaveForm.note.trim(),
+    };
+    setPayroll((prev) => ({
+      ...prev,
+      leaveRecords: [newLeave, ...(prev.leaveRecords || [])],
+    }));
+    setLeaveForm((p) => ({ ...p, days: '1', note: '' }));
+    showToast(`${d} gün ${leaveForm.type} kaydı eklendi.`);
+  };
+
+  const [docEmpId, setDocEmpId] = useState(allEmployees[0]?.id || '');
+
+  const buildPayslipPayload = (r) => ({
+    title: `Ücret Hesap Pusulası (${payrollMonth})`,
+    companyName,
+    periodText: `${r.name} | TC: ${r.tcNo || '-'} | SGK: ${r.days} Gün | Kanun: ${r.lawCode}`,
+    summaryCards: [
+      { label: 'Brüt Kazanç', value: `₺${formatCurrency(r.gross)}` },
+      { label: 'Kesintiler', value: `₺${formatCurrency(r.gross - r.bankNetSalary)}` },
+      { label: 'Bankaya Net', value: `₺${formatCurrency(r.bankNetSalary)}` },
+    ],
+    headers: [{ label: 'Bordro Kalemi' }, { label: 'Tutar (₺)', align: 'right' }],
+    rows: [
+      { _section: true, _cells: ['KAZANÇLAR', formatCurrency(r.gross)] },
+      ['Temel Aylık Brüt Ücret', formatCurrency(r.baseGross)],
+      ...(r.overtime50Pay > 0 ? [[`%50 Fazla Mesai (${r.overtimeHours50} saat)`, formatCurrency(r.overtime50Pay)]] : []),
+      ...(r.overtime100Pay > 0 ? [[`%100 Hafta Tatili Mesaisi (${r.overtimeHours100} saat)`, formatCurrency(r.overtime100Pay)]] : []),
+      ...(r.overtimeHolidayPay > 0 ? [[`Bayram / UBGT Mesaisi (${r.overtimeHoursHoliday} saat)`, formatCurrency(r.overtimeHolidayPay)]] : []),
+      ...(r.overtimeNightPay > 0 ? [[`Gece / Vardiya Zammı (${r.overtimeHoursNight} saat)`, formatCurrency(r.overtimeNightPay)]] : []),
+      ...(r.missingHoursDeduction > 0 ? [[`Eksik Çalışma Saati (${r.missingHours} saat)`, formatCurrency(-r.missingHoursDeduction)]] : []),
+      ...(r.bonusPay > 0 ? [['Prim / İkramiye', formatCurrency(r.bonusPay)]] : []),
+      ...(r.mealPay > 0 ? [['Yemek Yardımı', formatCurrency(r.mealPay)]] : []),
+      ...(r.transportPay > 0 ? [['Yol Yardımı', formatCurrency(r.transportPay)]] : []),
+      ...(r.familyPay > 0 ? [['Aile / Çocuk Yardımı', formatCurrency(r.familyPay)]] : []),
+      { _section: true, _cells: ['YASAL VE ÖZEL KESİNTİLER (-)', formatCurrency(-(r.gross - r.bankNetSalary))] },
+      ['SGK İşçi Payı', formatCurrency(-r.sgkWorker)],
+      ['İşsizlik Sigortası İşçi Payı', formatCurrency(-r.unempWorker)],
+      ['Gelir Vergisi (İstisna Sonrası)', formatCurrency(-r.payableIncomeTax)],
+      ['Damga Vergisi (İstisna Sonrası)', formatCurrency(-r.payableStampTax)],
+      ...(r.besAmount > 0 ? [['Otomatik BES Kesintisi (%3)', formatCurrency(-r.besAmount)]] : []),
+      ...(r.alimonyDeduction > 0 ? [['Nafaka Kesintisi', formatCurrency(-r.alimonyDeduction)]] : []),
+      ...(r.garnishmentDeduction > 0 ? [['İcra Kesintisi', formatCurrency(-r.garnishmentDeduction)]] : []),
+      ...(r.advanceDeduction > 0 ? [['Avans Kesintisi', formatCurrency(-r.advanceDeduction)]] : []),
+      ...(r.otherDeduction > 0 ? [['Diğer Kesintiler', formatCurrency(-r.otherDeduction)]] : []),
+    ],
+    footerRow: ['BANKAYA YATACAK NET ÜCRET', formatCurrency(r.bankNetSalary)],
+  });
+
+  const buildBankPaymentPayload = () => ({
+    title: `Banka Maaş Ödeme Listesi (${payrollMonth})`,
+    companyName,
+    periodText: `${rows.length} Personel`,
+    summaryCards: [
+      { label: 'Personel Sayısı', value: `${rows.length}` },
+      { label: 'Toplam Banka Net', value: `₺${formatCurrency(totals.bankNet)}` },
+    ],
+    headers: [
+      { label: 'Ad Soyad' },
+      { label: 'TC Kimlik No' },
+      { label: 'IBAN' },
+      { label: 'Ödenecek Net (₺)', align: 'right' },
+    ],
+    rows: rows.map((r) => [r.name, r.tcNo || '-', r.iban || '-', formatCurrency(r.bankNetSalary)]),
+    footerRow: ['TOPLAM', '', `${rows.length} Kişi`, formatCurrency(totals.bankNet)],
+  });
+
+  const [naceSearch, setNaceSearch] = useState('');
+  const [customNace, setCustomNace] = useState({
+    code: '',
+    title: '',
+    hazard: 'Tehlikeli',
+    isManufacturing: false,
+  });
+
+  const filteredNace = useMemo(() => {
+    const q = naceSearch.trim().toLowerCase();
+    if (!q) return naceCatalog;
+    return naceCatalog.filter(
+      (n) =>
+        n.code.toLowerCase().includes(q) ||
+        n.title.toLowerCase().includes(q) ||
+        (n.hazard || '').toLowerCase().includes(q)
+    );
+  }, [naceSearch, naceCatalog]);
+
+  const handleSelectNace = (item) => {
+    setPayroll((prev) => ({
+      ...prev,
+      sgkWorkplace: {
+        ...prev.sgkWorkplace,
+        naceCode: item.code,
+        naceTitle: item.title,
+        hazardClass: item.hazard,
+        isManufacturing: item.isManufacturing,
+        kvskRate: item.kvskRate ?? 2.25,
+        incentive5510Rate: item.isManufacturing ? 5 : 4,
+      },
+    }));
+    showToast(`SGK İşkolu Kodu ${item.code} (${item.hazard}) olarak tanımlandı.`);
+  };
+
+  const moduleTabs = [
+    { id: 'puantaj', label: 'Aylık Puantaj' },
+    { id: 'sicil', label: `Sicil (${allEmployees.length})` },
+    { id: 'icra', label: 'İcra/Nafaka' },
+    { id: 'tazminat', label: 'Kıdem/İhbar' },
+    { id: 'izin', label: 'Yıllık İzin' },
+    { id: 'evrak', label: 'Evrak/Banka' },
+    { id: 'muhsgk', label: 'MUHSGK' },
+    { id: 'iskolu', label: 'SGK İşkolu' },
+    { id: 'parametre', label: 'Parametre' },
+  ];
+
+  return (
+    <div className="p-4 space-y-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            onClick={onBack}
+            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-slate-900 truncate">SGK & Bordro Modülü</h2>
+            <p className="text-[11px] text-slate-500 truncate">
+              NACE {workplace.naceCode} • {workplace.hazardClass}
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={toggleLockMonth}
+          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0 transition ${
+            isMonthLocked ? 'bg-rose-600 text-white' : 'bg-slate-900 text-emerald-300'
+          }`}
+        >
+          {isMonthLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+          <span>{isMonthLocked ? 'Kilitli' : 'Kilitle'}</span>
+        </button>
+      </div>
+
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {moduleTabs.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setInnerTab(t.id)}
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition shrink-0 ${
+              innerTab === t.id
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-white border border-slate-200 text-slate-600'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {innerTab === 'puantaj' && (
+        <div className="space-y-3 pb-4">
+          <div className="bg-slate-900 text-white rounded-2xl p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <input
+                type="month"
+                value={payrollMonth}
+                onChange={(e) => {
+                  setPayrollMonth(e.target.value);
+                  setExpandedAttEmpId(null);
+                }}
+                className="px-2.5 py-1.5 bg-white/10 border border-white/20 rounded-xl text-xs font-bold text-white"
+              />
+              <select
+                value={weekendMode}
+                onChange={(e) => setWeekendMode(e.target.value)}
+                className="px-2 py-1.5 bg-white/10 border border-white/20 rounded-xl text-[10px] font-bold text-emerald-300"
+                title="Hafta Tatili Düzeni"
+              >
+                <option value="sun">Hafta Tatili: Pazar</option>
+                <option value="sat_sun">Hafta Tatili: Cmt+Paz</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={handleCreateOrResetMonthAttendance}
+                className="flex-1 py-2 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold active:scale-95 transition"
+              >
+                {hasAttendanceForMonth
+                  ? `Takvimden Yeniden Oluştur (${monthCalendarMeta.daysCount} Gün)`
+                  : `Otomatik Takvim Puantajı Oluştur (${monthCalendarMeta.daysCount} Gün)`}
+              </button>
+              {hasAttendanceForMonth && (
+                <button
+                  onClick={handleDeleteMonthAttendance}
+                  className="py-2 px-2.5 rounded-xl bg-rose-500/20 border border-rose-400/30 text-rose-300 text-[11px] font-bold"
+                >
+                  Dönemi Sil
+                </button>
+              )}
+            </div>
+
+            {monthCalendarMeta.holidays.length > 0 && (
+              <div className="bg-indigo-500/20 border border-indigo-400/30 rounded-xl px-2.5 py-1.5 text-[10px] text-indigo-200 flex flex-wrap gap-1.5 items-center">
+                <Calendar className="w-3 h-3 text-amber-300 shrink-0" />
+                <span className="font-bold text-amber-200">Resmi/Dini Tatiller:</span>
+                {monthCalendarMeta.holidays.map((h) => (
+                  <span key={h.day} className="bg-white/10 px-1.5 py-0.5 rounded font-semibold">
+                    {h.day} ({h.code}: {h.name})
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {savedMonths.length > 0 && (
+              <div className="flex gap-1 overflow-x-auto">
+                {savedMonths.map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => {
+                      setPayrollMonth(m);
+                      setExpandedAttEmpId(null);
+                    }}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold shrink-0 ${
+                      m === payrollMonth ? 'bg-blue-500 text-white' : 'bg-white/10 text-slate-300'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-2 text-center pt-1.5 border-t border-white/10">
+              <div>
+                <p className="text-[9px] text-slate-400">Banka Net</p>
+                <p className="text-xs font-extrabold text-emerald-400 tabular-nums">₺{formatCurrency(totals.bankNet)}</p>
+              </div>
+              <div>
+                <p className="text-[9px] text-slate-400">SGK + Vergi</p>
+                <p className="text-xs font-extrabold text-amber-300 tabular-nums">
+                  ₺{formatCurrency(totals.totalSgk + totals.incomeTax + totals.stampTax)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[9px] text-slate-400">İşveren Maliyeti</p>
+                <p className="text-xs font-extrabold text-indigo-300 tabular-nums">₺{formatCurrency(totals.employerCost)}</p>
+              </div>
+            </div>
+          </div>
+
+          {hasAttendanceForMonth && missingEmployeesInMonth.length > 0 && (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 space-y-1.5">
+              <p className="text-[10px] font-bold text-amber-900">
+                Bu döneme henüz eklenmemiş sicil personelleri ({missingEmployeesInMonth.length}):
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {missingEmployeesInMonth.map((emp) => (
+                  <button
+                    key={emp.id}
+                    onClick={() => handleAddSingleEmpToMonth(emp)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[10px] font-bold text-amber-900 flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>{emp.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!hasAttendanceForMonth ? (
+            <div className="bg-white rounded-2xl p-6 text-center border border-dashed border-slate-300 space-y-2.5">
+              <p className="text-xs font-semibold text-slate-600">
+                {payrollMonth} dönemi için henüz puantaj oluşturulmadı.
+              </p>
+              <p className="text-[10px] text-slate-400">
+                Otomatik oluşturulduğunda bu ayın {monthCalendarMeta.daysCount} günü, hafta sonları ve resmi/dini bayramları takvimden otomatik çekilir.
+              </p>
+              <button
+                onClick={handleCreateOrResetMonthAttendance}
+                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold"
+              >
+                Takvimden Otomatik Puantaj Oluştur
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {rows.map((r) => {
+                const isExpanded = expandedAttEmpId === r.id;
+                const stats = r.gridStats || summarizeAttendanceGrid(r.dailyGrid, payrollMonth);
+                const statusInfo = PERSONNEL_STATUTES.find((s) => s.id === (r.status || 'normal'));
+
+                return (
+                  <div
+                    key={r.id}
+                    className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden"
+                  >
+                    <div className="p-3.5 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div
+                          onClick={() => setExpandedAttEmpId(isExpanded ? null : r.id)}
+                          className="min-w-0 flex-1 cursor-pointer"
+                        >
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs font-extrabold text-slate-900">{r.name}</p>
+                            <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">
+                              {r.lawCode}
+                            </span>
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                              {statusInfo?.label?.split(' ')[0] || 'Normal'}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-500 mt-0.5">
+                            SGK: <strong>{r.days}g</strong> • N:{stats.counts.N} T:{stats.counts.T}
+                            {stats.counts.B + stats.counts.D > 0 ? ` Bay:${stats.counts.B + stats.counts.D}` : ''}
+                            {stats.unpaidDays > 0 ? ` Eksik:${stats.unpaidDays}` : ''}
+                            {r.overtimePay > 0 ? ` • Mesai: +₺${formatCurrency(r.overtimePay)}` : ''}
+                          </p>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <p className="text-xs font-extrabold text-emerald-700 tabular-nums">
+                            ₺{formatCurrency(r.bankNetSalary)}
+                          </p>
+                          <p className="text-[9px] text-slate-400 tabular-nums">
+                            Brüt: ₺{formatCurrency(r.gross)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1 pt-1.5 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedAttEmpId(isExpanded ? null : r.id)}
+                          className={`py-1.5 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 ${
+                            isExpanded ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700'
+                          }`}
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>{isExpanded ? 'Kapat' : 'Düzenle'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleResetSingleEmpAttendance(r)}
+                          className="py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-bold flex items-center justify-center gap-1"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>Sıfırla</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenPrintPreview(
+                              buildPayslipPayload(r),
+                              `pusula-${payrollMonth}-${r.name.toLowerCase().replace(/\s+/g, '-')}`
+                            )
+                          }
+                          className="py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-[10px] font-bold flex items-center justify-center gap-1"
+                        >
+                          <FileText className="w-3 h-3" />
+                          <span>Pusula</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSingleEmpAttendance(r.id, r.name)}
+                          className="py-1.5 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-bold flex items-center justify-center gap-1"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Sil</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="border-t border-slate-200 bg-slate-50/80 p-3.5 space-y-3.5">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <p className="text-[10px] font-extrabold text-slate-700 uppercase">
+                              1. Gerçek Takvim Puantajı (Kodu Seç → Güne Dokun)
+                            </p>
+                            <span className="text-[10px] font-mono font-bold text-blue-700">
+                              Saatlik: ₺{formatCurrency(r.hourlyGross)}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1">
+                            {ATTENDANCE_CODES.map((ac) => (
+                              <button
+                                key={ac.code}
+                                type="button"
+                                onClick={() => setPaintCode(ac.code)}
+                                className={`px-2 py-1 rounded-lg text-[9px] font-bold border transition ${
+                                  paintCode === ac.code
+                                    ? 'bg-slate-900 text-white border-slate-900 scale-105 shadow-sm'
+                                    : ac.color
+                                }`}
+                              >
+                                {ac.code}: {ac.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="bg-white rounded-xl p-2 border border-slate-200">
+                            <div className="grid grid-cols-7 gap-1 text-center text-[9px] font-bold text-slate-400 mb-1">
+                              <span>Pt</span><span>Sa</span><span>Ça</span><span>Pe</span><span>Cu</span>
+                              <span className="text-sky-600">Ct</span><span className="text-rose-500">Pz</span>
+                            </div>
+                            <div className="grid grid-cols-7 gap-1">
+                              {Array.from({ length: monthCalendarMeta.leadingBlanks }).map((_, bi) => (
+                                <div key={`b-${bi}`} className="h-8" />
+                              ))}
+                              {(r.dailyGrid || []).map((code, idx) => {
+                                const dayNum = idx + 1;
+                                const hol = getHolidayInfo(payrollMonth, dayNum);
+                                const styleObj =
+                                  ATTENDANCE_CODES.find((x) => x.code === code) || ATTENDANCE_CODES[0];
+                                return (
+                                  <button
+                                    key={dayNum}
+                                    type="button"
+                                    onClick={() => handlePaintAttendanceDay(r.id, idx)}
+                                    title={hol ? `${dayNum} - ${hol.name}` : `${dayNum}. Gün (${styleObj.label})`}
+                                    className={`h-8 rounded-lg border flex flex-col items-center justify-center leading-none transition active:scale-90 ${styleObj.color}`}
+                                  >
+                                    <span className="text-[8px] opacity-75">{dayNum}</span>
+                                    <span className="text-[10px] font-mono font-extrabold">{code}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <label className="block text-[9px] font-bold text-slate-500 mb-0.5">SGK Prim Günü</label>
+                            <input
+                              type="number"
+                              min="0"
+                              max="30"
+                              value={r.days}
+                              onChange={(e) =>
+                                updateAttendanceField(r.id, {
+                                  days: Math.min(30, Math.max(0, parseInt(e.target.value, 10) || 0)),
+                                })
+                              }
+                              className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold"
+                            />
+                          </div>
+                          <div className="col-span-2">
+                            <label className="block text-[9px] font-bold text-slate-500 mb-0.5">SGK Eksik Gün Nedeni</label>
+                            <select
+                              value={r.missingDayReason || ''}
+                              onChange={(e) => updateAttendanceField(r.id, { missingDayReason: e.target.value })}
+                              className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[10px] font-bold"
+                            >
+                              {SGK_MISSING_DAY_CODES.map((mc) => (
+                                <option key={mc.code} value={mc.code}>{mc.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="bg-white rounded-xl p-2.5 border border-slate-200 space-y-2">
+                          <p className="text-[10px] font-extrabold text-slate-700 uppercase">
+                            2. Fazla Mesai Çeşitleri (Saat) & Eksik Çalışma
+                          </p>
+                          <div className="grid grid-cols-2 gap-2 text-[10px]">
+                            <div>
+                              <label className="text-slate-500 flex justify-between">
+                                <span>%50 Hafta İçi (1.5x)</span>
+                                <strong className="text-emerald-700">₺{formatCurrency(r.overtime50Pay)}</strong>
+                              </label>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                value={r.overtimeHours50 || 0}
+                                onChange={(e) =>
+                                  updateAttendanceField(r.id, { overtimeHours50: parseFloat(e.target.value) || 0 })
+                                }
+                                className="w-full mt-0.5 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-bold"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-slate-500 flex justify-between">
+                                <span>%100 Hafta Tatili (2x)</span>
+                                <strong className="text-emerald-700">₺{formatCurrency(r.overtime100Pay)}</strong>
+                              </label>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                value={r.overtimeHours100 || 0}
+                                onChange={(e) =>
+                                  updateAttendanceField(r.id, { overtimeHours100: parseFloat(e.target.value) || 0 })
+                                }
+                                className="w-full mt-0.5 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-bold"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-slate-500 flex justify-between">
+                                <span>Bayram / UBGT (2x)</span>
+                                <strong className="text-indigo-700">₺{formatCurrency(r.overtimeHolidayPay)}</strong>
+                              </label>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                value={r.overtimeHoursHoliday || 0}
+                                onChange={(e) =>
+                                  updateAttendanceField(r.id, { overtimeHoursHoliday: parseFloat(e.target.value) || 0 })
+                                }
+                                className="w-full mt-0.5 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-bold"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-slate-500 flex justify-between">
+                                <span>Gece / Vardiya (1.25x)</span>
+                                <strong className="text-indigo-700">₺{formatCurrency(r.overtimeNightPay)}</strong>
+                              </label>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                value={r.overtimeHoursNight || 0}
+                                onChange={(e) =>
+                                  updateAttendanceField(r.id, { overtimeHoursNight: parseFloat(e.target.value) || 0 })
+                                }
+                                className="w-full mt-0.5 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-bold"
+                              />
+                            </div>
+                            <div className="col-span-2">
+                              <label className="text-rose-600 flex justify-between">
+                                <span>Eksik Çalışma Saati Kesintisi (Saat)</span>
+                                <strong className="text-rose-700">-₺{formatCurrency(r.missingHoursDeduction)}</strong>
+                              </label>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                value={r.missingHours || 0}
+                                onChange={(e) =>
+                                  updateAttendanceField(r.id, { missingHours: parseFloat(e.target.value) || 0 })
+                                }
+                                className="w-full mt-0.5 px-2 py-1 bg-rose-50/40 border border-rose-200 rounded-lg font-bold"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-white rounded-xl p-2.5 border border-slate-200 space-y-2">
+                          <p className="text-[10px] font-extrabold text-slate-700 uppercase">
+                            3. Ek Ödemeler & Kesintiler (₺)
+                          </p>
+                          <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+                            <div>
+                              <label className="text-slate-400 block">Prim / İkramiye</label>
+                              <input
+                                type="number"
+                                value={r.bonus || 0}
+                                onChange={(e) => updateAttendanceField(r.id, { bonus: parseFloat(e.target.value) || 0 })}
+                                className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-bold"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-slate-400 block">Yemek (₺)</label>
+                              <input
+                                type="number"
+                                value={r.mealAllowance || 0}
+                                onChange={(e) =>
+                                  updateAttendanceField(r.id, { mealAllowance: parseFloat(e.target.value) || 0 })
+                                }
+                                className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-bold"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-slate-400 block">Yol (₺)</label>
+                              <input
+                                type="number"
+                                value={r.transportAllowance || 0}
+                                onChange={(e) =>
+                                  updateAttendanceField(r.id, { transportAllowance: parseFloat(e.target.value) || 0 })
+                                }
+                                className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-bold"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-slate-400 block">Aile/Çocuk (₺)</label>
+                              <input
+                                type="number"
+                                value={r.familyAllowance || 0}
+                                onChange={(e) =>
+                                  updateAttendanceField(r.id, { familyAllowance: parseFloat(e.target.value) || 0 })
+                                }
+                                className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg font-bold"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-rose-500 block">Avans Kes. (₺)</label>
+                              <input
+                                type="number"
+                                value={r.advanceDeduction || 0}
+                                onChange={(e) =>
+                                  updateAttendanceField(r.id, { advanceDeduction: parseFloat(e.target.value) || 0 })
+                                }
+                                className="w-full px-2 py-1 bg-rose-50/40 border border-rose-200 rounded-lg font-bold"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-rose-500 block">Diğer Kes. (₺)</label>
+                              <input
+                                type="number"
+                                value={r.otherDeduction || 0}
+                                onChange={(e) =>
+                                  updateAttendanceField(r.id, { otherDeduction: parseFloat(e.target.value) || 0 })
+                                }
+                                className="w-full px-2 py-1 bg-rose-50/40 border border-rose-200 rounded-lg font-bold"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-slate-900 text-white rounded-xl p-2.5 text-[10px] grid grid-cols-2 gap-1.5 tabular-nums">
+                          <div>SGK İşçi: <strong>₺{formatCurrency(r.sgkWorker + r.unempWorker)}</strong></div>
+                          <div>GV + DV: <strong>₺{formatCurrency(r.payableIncomeTax + r.payableStampTax)}</strong></div>
+                          <div>BES / İcra: <strong>₺{formatCurrency((r.besAmount || 0) + (r.garnishmentDeduction || 0))}</strong></div>
+                          <div>Teşvik Kazancı: <strong className="text-emerald-400">₺{formatCurrency(r.incentiveDiscount)}</strong></div>
+                          <div>İşveren Maliyeti: <strong className="text-indigo-300">₺{formatCurrency(r.totalEmployerCost)}</strong></div>
+                          <div>Bankaya Net: <strong className="text-emerald-400">₺{formatCurrency(r.bankNetSalary)}</strong></div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              <div className="bg-white rounded-2xl p-3.5 border border-slate-200/90 space-y-2">
+                <label className="flex items-center justify-between text-[11px] text-slate-600">
+                  <span>Kümülatif vergi matrahlarını ileri aktar</span>
+                  <input
+                    type="checkbox"
+                    checked={carryCumulative}
+                    onChange={(e) => setCarryCumulative(e.target.checked)}
+                    className="w-4 h-4 accent-blue-600"
+                  />
+                </label>
+                <button
+                  onClick={() => onPostPayrollVoucher({ yearMonth: payrollMonth, carryCumulative })}
+                  className="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold active:scale-95 transition"
+                >
+                  {payrollMonth} TDHP Bordro Tahakkuk Fişi Kes
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {innerTab === 'sicil' && (
+        <div className="space-y-3 pb-6">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                resetEmpForm();
+                setShowSicilForm((p) => !p);
+              }}
+              className="flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{showSicilForm && !editingEmpId ? 'Formu Kapat' : 'Yeni Sicil Kartı Aç'}</span>
+            </button>
+          </div>
+
+          <div className="bg-white rounded-2xl p-3 border border-slate-200/80 flex items-center gap-2">
+            <span className="text-[11px] font-bold text-slate-700 shrink-0">Toplu Zam (%):</span>
+            <input
+              type="number"
+              value={raisePct}
+              onChange={(e) => setRaisePct(e.target.value)}
+              className="w-20 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+            />
+            <button
+              onClick={handleBulkRaise}
+              className="flex-1 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold"
+            >
+              Tüm Sicillere Uygula
+            </button>
+          </div>
+
+          {showSicilForm && (
+            <form onSubmit={handleSaveEmployee} className="bg-white rounded-2xl p-4 border-2 border-blue-200 space-y-3 shadow-sm">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-extrabold text-blue-900">
+                  {editingEmpId ? 'Personel Sicil Kartı Düzenle (F10)' : '+ Yeni Personel Sicil Kartı (F10)'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetEmpForm();
+                    setShowSicilForm(false);
+                  }}
+                  className="text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Ad Soyad *</label>
+                  <input
+                    type="text"
+                    value={empForm.name}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, name: e.target.value }))}
+                    placeholder="Ad Soyad"
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">TC Kimlik No</label>
+                  <input
+                    type="text"
+                    value={empForm.tcNo}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, tcNo: e.target.value }))}
+                    placeholder="11 Haneli TC"
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[9px] font-bold text-slate-400 mb-0.5">
+                  Personel Statüsü / SGK Belge Türü
+                </label>
+                <select
+                  value={empForm.status}
+                  onChange={(e) => {
+                    const st = e.target.value;
+                    setEmpForm((p) => ({
+                      ...p,
+                      status: st,
+                      lawCode: st === 'emekli' || st === 'emekli_kapici' ? 'SGDP' : p.lawCode === 'SGDP' ? '05510' : p.lawCode,
+                    }));
+                  }}
+                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                >
+                  {PERSONNEL_STATUTES.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.label} (Belge: {st.belgeTuru}) — {st.desc}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* İŞKUR Meslek Kodu Seçici + İŞKUR'dan Canlı Çek / CSV Yükle */}
+              <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between gap-1 flex-wrap">
+                  <label className="text-[9px] font-extrabold text-indigo-700 uppercase">
+                    İŞKUR Meslek Kodu ({iskurCatalog.length} kod)
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={syncingIskur}
+                      onClick={async () => {
+                        if (!onSyncIskur) return;
+                        setSyncingIskur(true);
+                        await onSyncIskur(iskurSearch);
+                        setSyncingIskur(false);
+                      }}
+                      className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[9px] font-bold flex items-center gap-1 disabled:opacity-60"
+                    >
+                      <RefreshCw className={`w-2.5 h-2.5 ${syncingIskur ? 'animate-spin' : ''}`} />
+                      <span>İŞKUR'dan Çek</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => iskurFileRef.current?.click()}
+                      className="px-2 py-0.5 rounded-md bg-white border border-slate-300 text-slate-700 text-[9px] font-bold"
+                    >
+                      CSV/JSON
+                    </button>
+                    <a
+                      href={OFFICIAL_PORTAL_URLS.ISKUR_MESLEK}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-1.5 py-0.5 rounded-md bg-white border border-indigo-200 text-indigo-700 text-[9px] font-bold flex items-center gap-0.5"
+                      title="Resmi İŞKUR Meslek Arama sayfasını aç"
+                    >
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                    <input
+                      ref={iskurFileRef}
+                      type="file"
+                      accept=".csv,.txt,.json"
+                      className="hidden"
+                      onChange={(e) => {
+                        onImportIskurFile?.(e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={iskurSearch}
+                  onChange={(e) => setIskurSearch(e.target.value)}
+                  placeholder="İŞKUR kodu veya meslek ara (örn: kapıcı, muhasebe, şoför)..."
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px]"
+                />
+                <select
+                  value={empForm.professionCode}
+                  onChange={(e) => {
+                    const code = e.target.value;
+                    const found = iskurCatalog.find((x) => x.code === code);
+                    setEmpForm((p) => ({
+                      ...p,
+                      professionCode: code,
+                      role: found ? found.title : p.role,
+                    }));
+                  }}
+                  className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-bold"
+                >
+                  <option value="">-- İŞKUR Listesinden Meslek Seç ({filteredIskur.length}) --</option>
+                  {filteredIskur.map((m) => (
+                    <option key={m.code} value={m.code}>
+                      {m.code} - {m.title}
+                    </option>
+                  ))}
+                </select>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <input
+                    type="text"
+                    value={empForm.professionCode}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, professionCode: e.target.value }))}
+                    placeholder="Kod (5153.01)"
+                    className="col-span-1 px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-mono font-bold"
+                  />
+                  <input
+                    type="text"
+                    value={empForm.role}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, role: e.target.value }))}
+                    placeholder="Görev / İş Tanımı"
+                    className="col-span-2 px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[9px] font-bold text-slate-400 mb-0.5">
+                  Tabi Olduğu SGK Kanun / Teşvik Maddesi
+                </label>
+                <select
+                  value={empForm.lawCode}
+                  onChange={(e) => setEmpForm((p) => ({ ...p, lawCode: e.target.value }))}
+                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                >
+                  {SGK_LAW_CODES.map((lw) => (
+                    <option key={lw.code} value={lw.code}>{lw.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">İşe Giriş Tarihi</label>
+                  <input
+                    type="date"
+                    value={empForm.startDate}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, startDate: e.target.value }))}
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Departman (Muhasebe)</label>
+                  <select
+                    value={empForm.department}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, department: e.target.value }))}
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  >
+                    <option value="uretim">720 Üretim İşçiliği</option>
+                    <option value="yonetim">770 Genel Yönetim</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Ücret Türü</label>
+                  <select
+                    value={empForm.salaryType}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, salaryType: e.target.value }))}
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  >
+                    <option value="brut">Brüt</option>
+                    <option value="net">Net</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Sözleşme Maaşı *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={empForm.amount}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, amount: e.target.value }))}
+                    placeholder="₺"
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Engellilik</label>
+                  <select
+                    value={empForm.disabilityDegree}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, disabilityDegree: e.target.value }))}
+                    className="w-full px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[10px] font-bold"
+                  >
+                    <option value="0">Yok</option>
+                    <option value="1">1. Derece</option>
+                    <option value="2">2. Derece</option>
+                    <option value="3">3. Derece</option>
+                  </select>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={empForm.iban}
+                onChange={(e) => setEmpForm((p) => ({ ...p, iban: e.target.value }))}
+                placeholder="Banka IBAN (TR...)"
+                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+              />
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Yemek (₺)</label>
+                  <input
+                    type="number"
+                    value={empForm.mealAllowance}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, mealAllowance: e.target.value }))}
+                    className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Yol (₺)</label>
+                  <input
+                    type="number"
+                    value={empForm.transportAllowance}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, transportAllowance: e.target.value }))}
+                    className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">ÖSS / Nafaka</label>
+                  <input
+                    type="number"
+                    value={empForm.alimony}
+                    onChange={(e) => setEmpForm((p) => ({ ...p, alimony: e.target.value }))}
+                    placeholder="Nafaka ₺"
+                    className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center justify-between text-[11px] text-slate-600">
+                <span>Otomatik BES (%3) Kesintisi Uygula</span>
+                <input
+                  type="checkbox"
+                  checked={empForm.besDeduction}
+                  onChange={(e) => setEmpForm((p) => ({ ...p, besDeduction: e.target.checked }))}
+                  className="w-4 h-4 accent-blue-600"
+                />
+              </label>
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetEmpForm();
+                    setShowSicilForm(false);
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+                >
+                  Vazgeç
+                </button>
+                <button type="submit" className="flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">
+                  {editingEmpId ? 'Sicil Kartını Güncelle' : 'Sicil Kartını Kaydet'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="space-y-2">
+            {allEmployees.map((emp) => {
+              const stObj = PERSONNEL_STATUTES.find((s) => s.id === (emp.status || 'normal'));
+              return (
+                <div
+                  key={emp.id}
+                  className="bg-white rounded-2xl p-3.5 border border-slate-200/80 flex items-center justify-between gap-2 shadow-sm"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="text-xs font-bold text-slate-900 truncate">{emp.name}</p>
+                      <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">
+                        {emp.lawCode || '05510'}
+                      </span>
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {stObj?.label?.split(' (')[0] || 'Normal'}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-500 truncate mt-0.5">
+                      {emp.professionCode ? `[${emp.professionCode}] ` : ''}
+                      {emp.role}
+                    </p>
+                    <p className="text-[10px] text-slate-600 font-semibold mt-0.5">
+                      {emp.salaryType === 'net' ? 'Net' : 'Brüt'} ₺{formatCurrency(emp.amount)} • Giriş: {emp.startDate || '-'}
+                    </p>
+                  </div>
+                  <div className="flex gap-1 shrink-0">
+                    <button
+                      onClick={() => handleEditEmployee(emp)}
+                      className="p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteEmployee(emp.id)}
+                      className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {innerTab === 'icra' && (
+        <div className="space-y-3">
+          <form
+            onSubmit={handleAddGarnishment}
+            className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-2.5 shadow-sm"
+          >
+            <h3 className="text-xs font-bold text-slate-900">+ Yeni İcra Dosyası Tanımla</h3>
+            <select
+              value={selectedGarnishEmpId || allEmployees[0]?.id || ''}
+              onChange={(e) => setSelectedGarnishEmpId(e.target.value)}
+              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+            >
+              {allEmployees.map((emp) => (
+                <option key={emp.id} value={emp.id}>{emp.name}</option>
+              ))}
+            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={garnishForm.fileNo}
+                onChange={(e) => setGarnishForm((p) => ({ ...p, fileNo: e.target.value }))}
+                placeholder="Dosya No (2026/142 E.) *"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+              />
+              <input
+                type="text"
+                value={garnishForm.office}
+                onChange={(e) => setGarnishForm((p) => ({ ...p, office: e.target.value }))}
+                placeholder="İcra Dairesi"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={garnishForm.creditor}
+                onChange={(e) => setGarnishForm((p) => ({ ...p, creditor: e.target.value }))}
+                placeholder="Alacaklı Adı"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+              />
+              <input
+                type="number"
+                step="0.01"
+                value={garnishForm.totalDebt}
+                onChange={(e) => setGarnishForm((p) => ({ ...p, totalDebt: e.target.value }))}
+                placeholder="Toplam Borç (₺) *"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                value={garnishForm.mode}
+                onChange={(e) => setGarnishForm((p) => ({ ...p, mode: e.target.value }))}
+                className="px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-bold"
+              >
+                <option value="ratio">Oran (%)</option>
+                <option value="fixed">Sabit (₺)</option>
+              </select>
+              <input
+                type="number"
+                value={garnishForm.mode === 'ratio' ? garnishForm.ratePct : garnishForm.fixedAmount}
+                onChange={(e) =>
+                  setGarnishForm((p) =>
+                    p.mode === 'ratio'
+                      ? { ...p, ratePct: e.target.value }
+                      : { ...p, fixedAmount: e.target.value }
+                  )
+                }
+                placeholder={garnishForm.mode === 'ratio' ? 'Oran (%25)' : 'Aylık ₺'}
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+              />
+              <input
+                type="number"
+                min="1"
+                value={garnishForm.priority}
+                onChange={(e) => setGarnishForm((p) => ({ ...p, priority: e.target.value }))}
+                placeholder="Sıra (1)"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+              />
+            </div>
+            <input
+              type="text"
+              value={garnishForm.iban}
+              onChange={(e) => setGarnishForm((p) => ({ ...p, iban: e.target.value }))}
+              placeholder="İcra Dairesi IBAN (Opsiyonel)"
+              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+            />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold">
+              İcra Dosyasını Personele Ekle
+            </button>
+          </form>
+
+          <div className="space-y-2">
+            {allEmployees.flatMap((emp) =>
+              (emp.garnishments || []).map((g) => {
+                const rem = Math.max(0, (Number(g.totalDebt) || 0) - (Number(g.paidAmount) || 0));
+                const matchRow = rows.find((r) => r.id === emp.id);
+                const monthlyCut = matchRow?.garnishmentDeduction || 0;
+                return (
+                  <div key={g.id} className="bg-white rounded-2xl p-3.5 border border-slate-200/90 space-y-2 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          {emp.name} • <span className="font-mono text-rose-700">{g.fileNo}</span>
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {g.office} • Alacaklı: {g.creditor} • Sıra: #{g.priority}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteGarnishment(emp.id, g.id)}
+                        className="p-1 text-slate-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 text-[10px] bg-slate-50 p-2 rounded-xl text-center tabular-nums">
+                      <div>
+                        <p className="text-slate-400">Toplam Borç</p>
+                        <p className="font-bold text-slate-800">₺{formatCurrency(g.totalDebt)}</p>
+                      </div>
+                      <div>
+                        <p className="text-slate-400">Tahsil Edilen</p>
+                        <p className="font-bold text-emerald-700">₺{formatCurrency(g.paidAmount)}</p>
+                      </div>
+                      <div>
+                        <p className="text-slate-400">Kalan Borç</p>
+                        <p className="font-extrabold text-rose-700">₺{formatCurrency(rem)}</p>
+                      </div>
+                    </div>
+                    {rem > 0 && monthlyCut > 0 && (
+                      <button
+                        onClick={() => handleRecordGarnishmentPayment(emp.id, g.id, monthlyCut)}
+                        className="w-full py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold"
+                      >
+                        Bu Ayın Kesintisini Tahsil İşle (₺{formatCurrency(monthlyCut)})
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {innerTab === 'tazminat' && (
+        <div className="space-y-3">
+          <div className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-2.5 shadow-sm">
+            <h3 className="text-xs font-bold text-slate-900">Kıdem & İhbar Tazminatı Hesapla</h3>
+            <select
+              value={sevEmpId || allEmployees[0]?.id || ''}
+              onChange={(e) => setSevEmpId(e.target.value)}
+              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+            >
+              {allEmployees.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.name} (Giriş: {emp.startDate || '-'})
+                </option>
+              ))}
+            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[9px] font-bold text-slate-400 mb-0.5">İşten Çıkış Tarihi</label>
+                <input
+                  type="date"
+                  value={sevExitDate}
+                  onChange={(e) => setSevExitDate(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Aylık Yan Hak İlave (₺)</label>
+                <input
+                  type="number"
+                  value={sevExtraMonthly}
+                  onChange={(e) => setSevExtraMonthly(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                />
+              </div>
+            </div>
+            <label className="flex items-center justify-between text-[11px] text-slate-600 cursor-pointer">
+              <span>İhbar Tazminatı Dahil Edilsin</span>
+              <input
+                type="checkbox"
+                checked={sevIncludeNotice}
+                onChange={(e) => setSevIncludeNotice(e.target.checked)}
+                className="w-4 h-4 accent-blue-600"
+              />
+            </label>
+          </div>
+
+          {severanceCalc && (
+            <div className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-3 shadow-sm">
+              <div className="flex justify-between items-center text-xs">
+                <span className="font-bold text-slate-900">
+                  Çalışma Süresi: {severanceCalc.years} Yıl {severanceCalc.months} Ay {severanceCalc.days} Gün
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">
+                  Tavan: ₺{formatCurrency(severanceCalc.ceiling)}
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-100 text-xs">
+                <div className="py-1.5 flex justify-between">
+                  <span className="text-slate-500">Giydirilmiş Brüt Ücret</span>
+                  <strong className="tabular-nums">₺{formatCurrency(severanceCalc.dressedGross)}</strong>
+                </div>
+                <div className="py-1.5 flex justify-between">
+                  <span className="text-slate-500">
+                    Net Kıdem Tazminatı {!severanceCalc.eligibleForSeverance ? '(1 Yıl Altı)' : ''}
+                  </span>
+                  <strong className="text-emerald-700 tabular-nums">
+                    ₺{formatCurrency(severanceCalc.netSeverance)}
+                  </strong>
+                </div>
+                <div className="py-1.5 flex justify-between">
+                  <span className="text-slate-500">
+                    Net İhbar Tazminatı ({severanceCalc.noticeWeeks} Hafta)
+                  </span>
+                  <strong className="text-emerald-700 tabular-nums">
+                    ₺{formatCurrency(severanceCalc.netNotice)}
+                  </strong>
+                </div>
+                <div className="py-2 flex justify-between text-sm">
+                  <span className="font-bold text-slate-900">Ödenecek Toplam Net</span>
+                  <strong className="text-emerald-700 tabular-nums">
+                    ₺{formatCurrency(severanceCalc.totalNetPayable)}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() =>
+                    onOpenPrintPreview(
+                      {
+                        title: `Kıdem & İhbar Tazminatı Bordrosu`,
+                        companyName,
+                        periodText: `${severanceCalc.emp.name} | Çıkış: ${sevExitDate}`,
+                        summaryCards: [
+                          { label: 'Kıdem Süresi', value: `${severanceCalc.years}Y ${severanceCalc.months}A ${severanceCalc.days}G` },
+                          { label: 'Net Kıdem', value: `₺${formatCurrency(severanceCalc.netSeverance)}` },
+                          { label: 'Net İhbar', value: `₺${formatCurrency(severanceCalc.netNotice)}` },
+                          { label: 'Toplam Ödenecek', value: `₺${formatCurrency(severanceCalc.totalNetPayable)}` },
+                        ],
+                        headers: [{ label: 'Kalem' }, { label: 'Tutar (₺)', align: 'right' }],
+                        rows: [
+                          ['Giydirilmiş Brüt Ücret', formatCurrency(severanceCalc.dressedGross)],
+                          ['Kıdem Esas Tavan Ücret', formatCurrency(severanceCalc.severanceBase)],
+                          ['Brüt Kıdem Tazminatı', formatCurrency(severanceCalc.grossSeverance)],
+                          ['Kıdem Damga Vergisi (-)', formatCurrency(-severanceCalc.severanceStamp)],
+                          ['Brüt İhbar Tazminatı', formatCurrency(severanceCalc.grossNotice)],
+                          ['İhbar Gelir & Damga Vergisi (-)', formatCurrency(-(severanceCalc.noticeIncomeTax + severanceCalc.noticeStamp))],
+                        ],
+                        footerRow: ['ÖDENECEK TOPLAM NET', formatCurrency(severanceCalc.totalNetPayable)],
+                      },
+                      `tazminat-${severanceCalc.emp.name.toLowerCase().replace(/\s+/g, '-')}`
+                    )
+                  }
+                  className="py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                >
+                  Bordro Yazdır / PDF
+                </button>
+                <button
+                  onClick={handlePostSeveranceVoucher}
+                  className="py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+                >
+                  TDHP Fişi Kes
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {innerTab === 'izin' && (
+        <div className="space-y-3">
+          <div className="space-y-2">
+            {allEmployees.map((r) => {
+              const entitled = calcLegalAnnualLeaveDays(r.startDate);
+              const used = (payroll.leaveRecords || [])
+                .filter((lv) => lv.employeeId === r.id && lv.type === 'Yıllık İzin')
+                .reduce((s, lv) => s + (Number(lv.days) || 0), 0);
+              const remaining = Math.max(0, entitled - used);
+              return (
+                <div key={r.id} className="bg-white rounded-2xl p-3.5 border border-slate-200/90 space-y-2">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">{r.name}</p>
+                      <p className="text-[10px] text-slate-500">İşe Giriş: {r.startDate || '-'}</p>
+                    </div>
+                    <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                      Kalan: {remaining} Gün
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 text-[10px] bg-slate-50 p-2 rounded-xl text-center">
+                    <div><p className="text-slate-400">Yasal Hak</p><p className="font-bold text-slate-800">{entitled} Gün</p></div>
+                    <div><p className="text-slate-400">Kullanılan</p><p className="font-bold text-amber-700">{used} Gün</p></div>
+                    <div><p className="text-slate-400">Kalan</p><p className="font-extrabold text-emerald-700">{remaining} Gün</p></div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <form onSubmit={handleAddLeaveRecord} className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-2.5">
+            <h3 className="text-xs font-bold text-slate-900">+ Yeni İzin Kaydı / İzin İstek Formu</h3>
+            <select
+              value={leaveForm.employeeId || allEmployees[0]?.id || ''}
+              onChange={(e) => setLeaveForm((p) => ({ ...p, employeeId: e.target.value }))}
+              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+            >
+              {allEmployees.map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="date"
+                value={leaveForm.startDate}
+                onChange={(e) => setLeaveForm((p) => ({ ...p, startDate: e.target.value }))}
+                className="px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-bold"
+              />
+              <input
+                type="number"
+                min="1"
+                value={leaveForm.days}
+                onChange={(e) => setLeaveForm((p) => ({ ...p, days: e.target.value }))}
+                placeholder="Gün"
+                className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+              />
+              <select
+                value={leaveForm.type}
+                onChange={(e) => setLeaveForm((p) => ({ ...p, type: e.target.value }))}
+                className="px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold"
+              >
+                <option value="Yıllık İzin">Yıllık İzin</option>
+                <option value="Ücretsiz İzin">Ücretsiz İzin</option>
+                <option value="Rapor / İstirahat">Rapor</option>
+                <option value="Mazeret İzni">Mazeret</option>
+              </select>
+            </div>
+            <input
+              type="text"
+              value={leaveForm.note}
+              onChange={(e) => setLeaveForm((p) => ({ ...p, note: e.target.value }))}
+              placeholder="Açıklama (Opsiyonel)"
+              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+            />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">
+              İzin Kaydını Ekle
+            </button>
+          </form>
+        </div>
+      )}
+
+      {innerTab === 'evrak' && (
+        <div className="space-y-3">
+          <div className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-2.5">
+            <h3 className="text-xs font-bold text-slate-900">Banka Maaş Ödeme Listesi ({payrollMonth})</h3>
+            <p className="text-[10px] text-slate-500">
+              İcra, nafaka ve avans kesintileri düşüldükten sonra personellerin IBAN hesaplarına yatacak net liste.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => onOpenPrintPreview(buildBankPaymentPayload(), `banka-maas-${payrollMonth}`)}
+                className="py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+              >
+                Yazdır / PDF
+              </button>
+              <button
+                onClick={() => exportTableToExcel(buildBankPaymentPayload(), `banka-maas-${payrollMonth}`, showToast)}
+                className="py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+              >
+                Banka Excel (.xls)
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-2.5">
+            <h3 className="text-xs font-bold text-slate-900">Personel Özlük & SGK Evrakları</h3>
+            <select
+              value={docEmpId || allEmployees[0]?.id || ''}
+              onChange={(e) => setDocEmpId(e.target.value)}
+              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+            >
+              {allEmployees.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.name} (TC: {emp.tcNo || '-'})
+                </option>
+              ))}
+            </select>
+
+            {(() => {
+              const target = allEmployees.find((e) => e.id === docEmpId) || allEmployees[0];
+              if (!target) return null;
+              return (
+                <div className="grid grid-cols-1 gap-2 pt-1">
+                  <button
+                    onClick={() =>
+                      onOpenPrintPreview(
+                        {
+                          title: 'Çalışma Belgesi (4857 Sayılı İş Kanunu Md. 28)',
+                          companyName,
+                          periodText: `Düzenleme: ${new Date().toLocaleDateString('tr-TR')}`,
+                          headers: [{ label: 'Bilgi' }, { label: 'Değer' }],
+                          rows: [
+                            ['Personel Adı Soyadı', target.name],
+                            ['TC Kimlik No', target.tcNo || '-'],
+                            ['Görevi / Meslek Kodu', `${target.role || '-'} (${target.professionCode || '-'})`],
+                            ['İşe Giriş Tarihi', target.startDate || '-'],
+                            ['İşten Çıkış Tarihi', target.exitDate || 'Devam Ediyor'],
+                            ['SGK İşyeri Sicil No', workplace.sgkSicilNo || '-'],
+                          ],
+                        },
+                        `calisma-belgesi-${target.name.toLowerCase().replace(/\s+/g, '-')}`
+                      )
+                    }
+                    className="py-2 px-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold text-left flex justify-between items-center"
+                  >
+                    <span>Çalışma Belgesi Oluştur (PDF/Yazdır)</span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </button>
+                  <button
+                    onClick={() =>
+                      onOpenPrintPreview(
+                        {
+                          title: 'İbraname & Hesap Tasfiye Belgesi',
+                          companyName,
+                          periodText: `${target.name} (TC: ${target.tcNo || '-'})`,
+                          headers: [{ label: 'Madde' }, { label: 'Açıklama' }],
+                          rows: [
+                            ['İşveren', companyName],
+                            ['Çalışan', `${target.name} • TC: ${target.tcNo || '-'}`],
+                            ['Çalışma Dönemi', `${target.startDate || '-'} — ${target.exitDate || new Date().toISOString().split('T')[0]}`],
+                            ['Ödeme IBAN', target.iban || '-'],
+                            ['Beyan', 'Tüm ücret, fazla mesai, yıllık izin ve yasal haklarımı banka kanalıyla eksiksiz teslim aldım.'],
+                          ],
+                        },
+                        `ibraname-${target.name.toLowerCase().replace(/\s+/g, '-')}`
+                      )
+                    }
+                    className="py-2 px-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold text-left flex justify-between items-center"
+                  >
+                    <span>İbraname Belgesi Hazırla (PDF/Yazdır)</span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </button>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {innerTab === 'muhsgk' && (
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-2.5 text-xs">
+          <div className="flex justify-between items-center">
+            <h3 className="font-bold text-slate-900">MUHSGK / APHB İcmali ({payrollMonth})</h3>
+            <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+              {rows.length} Sigortalı
+            </span>
+          </div>
+          <div className="divide-y divide-slate-100">
+            <div className="py-1.5 flex justify-between">
+              <span className="text-slate-500">Prime Esas Kazanç Toplamı</span>
+              <strong className="tabular-nums">₺{formatCurrency(rows.reduce((s, r) => s + (r.sgkBase || 0), 0))}</strong>
+            </div>
+            <div className="py-1.5 flex justify-between">
+              <span className="text-slate-500">Toplam Ödenecek SGK Primi (361)</span>
+              <strong className="tabular-nums">₺{formatCurrency(totals.totalSgk)}</strong>
+            </div>
+            <div className="py-1.5 flex justify-between">
+              <span className="text-slate-500">Muhtasar Gelir Vergisi (360.02)</span>
+              <strong className="tabular-nums">₺{formatCurrency(totals.incomeTax)}</strong>
+            </div>
+            <div className="py-1.5 flex justify-between">
+              <span className="text-slate-500">Damga Vergisi (360.03)</span>
+              <strong className="tabular-nums">₺{formatCurrency(totals.stampTax)}</strong>
+            </div>
+            <div className="py-1.5 flex justify-between">
+              <span className="text-slate-500">Kanun Teşvik Kazancı (5510/6111)</span>
+              <strong className="text-emerald-700 tabular-nums">₺{formatCurrency(totals.incentive)}</strong>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {innerTab === 'iskolu' && (
+        <div className="space-y-3">
+          <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-blue-600" />
+              <h3 className="text-xs font-bold text-slate-900">SGK İşyeri & İşkolu (NACE) Bilgileri</h3>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] font-semibold text-slate-400 mb-0.5">KVSK Prim Oranı (%)</label>
+                <input
+                  type="number"
+                  step="0.05"
+                  value={workplace.kvskRate}
+                  onChange={(e) =>
+                    setPayroll((p) => ({
+                      ...p,
+                      sgkWorkplace: { ...p.sgkWorkplace, kvskRate: parseFloat(e.target.value) || 0 },
+                    }))
+                  }
+                  className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-semibold text-slate-400 mb-0.5">5510 Teşvik (%)</label>
+                <input
+                  type="number"
+                  step="1"
+                  value={workplace.incentive5510Rate}
+                  onChange={(e) =>
+                    setPayroll((p) => ({
+                      ...p,
+                      sgkWorkplace: { ...p.sgkWorkplace, incentive5510Rate: parseFloat(e.target.value) || 0 },
+                    }))
+                  }
+                  className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
+                />
+              </div>
+            </div>
+            <input
+              type="text"
+              value={workplace.sgkSicilNo || ''}
+              onChange={(e) =>
+                setPayroll((p) => ({
+                  ...p,
+                  sgkWorkplace: { ...p.sgkWorkplace, sgkSicilNo: e.target.value },
+                }))
+              }
+              placeholder="26 Haneli SGK İşyeri Sicil No"
+              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+            />
+          </div>
+
+          <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="text-xs font-bold text-slate-900">SGK İşkolu Kodu (NACE Rev.2 • {naceCatalog.length})</p>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={syncingNace}
+                  onClick={async () => {
+                    if (!onSyncNace) return;
+                    setSyncingNace(true);
+                    await onSyncNace(naceSearch);
+                    setSyncingNace(false);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold flex items-center gap-1 disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3 h-3 ${syncingNace ? 'animate-spin' : ''}`} />
+                  <span>SGK/NACE Çek</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => naceFileRef.current?.click()}
+                  className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-bold"
+                >
+                  CSV/JSON
+                </button>
+                <input
+                  ref={naceFileRef}
+                  type="file"
+                  accept=".csv,.txt,.json"
+                  className="hidden"
+                  onChange={(e) => {
+                    onImportNaceFile?.(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={naceSearch}
+                onChange={(e) => setNaceSearch(e.target.value)}
+                placeholder="Kod veya sektör ara..."
+                className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+              />
+            </div>
+            <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl">
+              {filteredNace.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => handleSelectNace(item)}
+                  className={`w-full p-2.5 text-left flex items-start justify-between gap-2 ${
+                    workplace.naceCode === item.code ? 'bg-blue-50' : 'hover:bg-slate-50'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[11px] font-bold text-blue-700">{item.code}</span>
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {item.hazard}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-700 mt-0.5">{item.title}</p>
+                  </div>
+                  {workplace.naceCode === item.code && <Check className="w-4 h-4 text-blue-600 shrink-0" />}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!customNace.code.trim() || !customNace.title.trim()) return;
+              handleSelectNace({ ...customNace, kvskRate: workplace.kvskRate || 2.25 });
+              setCustomNace({ code: '', title: '', hazard: 'Tehlikeli', isManufacturing: false });
+            }}
+            className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2"
+          >
+            <p className="text-xs font-bold text-slate-900">Manuel İşkolu Kodu Ekle</p>
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                value={customNace.code}
+                onChange={(e) => setCustomNace((p) => ({ ...p, code: e.target.value }))}
+                placeholder="Kod (47.91)"
+                className="col-span-1 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+              />
+              <input
+                type="text"
+                value={customNace.title}
+                onChange={(e) => setCustomNace((p) => ({ ...p, title: e.target.value }))}
+                placeholder="Faaliyet Adı"
+                className="col-span-2 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+              />
+            </div>
+            <button type="submit" className="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">
+              Özel NACE Kodunu Uygula
+            </button>
+          </form>
+        </div>
+      )}
+
+      {innerTab === 'parametre' && (
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3">
+          <p className="text-xs font-bold text-slate-900">Yasal Bordro, Kıdem & İstisna Parametreleri</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {[
+              { key: 'minWageGross', label: 'Brüt Asgari Ücret (₺)' },
+              { key: 'sgkCeiling', label: 'SGK Tavan Ücreti (₺)' },
+              { key: 'severanceCeiling', label: 'Kıdem Tazm. Tavanı (₺)' },
+              { key: 'bracket1Limit', label: '1. Dilim %15 (₺)' },
+              { key: 'bracket2Limit', label: '2. Dilim %20 (₺)' },
+              { key: 'mealDailyExemptGv', label: 'Günlük Yemek GV İst.' },
+              { key: 'mealDailyExemptSgk', label: 'Günlük Yemek SGK İst.' },
+            ].map((f) => (
+              <div key={f.key}>
+                <label className="block text-[10px] font-semibold text-slate-400 mb-0.5">{f.label}</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={params[f.key] ?? 0}
+                  onChange={(e) =>
+                    setPayroll((p) => ({
+                      ...p,
+                      params: { ...p.params, [f.key]: parseFloat(e.target.value) || 0 },
+                    }))
+                  }
+                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// E-MÜKELLEF, TOPLU KİRA/BORDRO, GİB e-TEBLİGAT & SGK e-VİZİTE ONAY MODÜLÜ
+// ============================================================================
+function EmukellefAndBatchModule({
+  companies,
+  setCompanies,
+  activeCompanyId,
+  bridgeUrl,
+  setBridgeUrl,
+  onSwitchCompany,
+  onBatchPostRents,
+  onBatchPostPayrolls,
+  onExportZirveExcel,
+  onBack,
+  showToast,
+}) {
+  const [innerTab, setInnerTab] = useState('toplu');
+  const [selectedIds, setSelectedIds] = useState(() => companies.map((c) => c.id));
+  const [targetMonth, setTargetMonth] = useState(getCurrentMonthPrefix());
+  const [isScanning, setIsScanning] = useState(false);
+  const [busyCompAction, setBusyCompAction] = useState('');
+  const [bridgeStatus, setBridgeStatus] = useState('checking'); // checking | connected | offline
+  const [vaultCompId, setVaultCompId] = useState(activeCompanyId || companies[0]?.id || '');
+  const [showSecrets, setShowSecrets] = useState(false);
+
+  const normalizedBridge = (bridgeUrl || 'http://localhost:4141').replace(/\/$/, '');
+
+  const checkBridgeHealth = async (silent = true) => {
+    setBridgeStatus('checking');
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1800);
+      const res = await fetch(`${normalizedBridge}/api/health`, { signal: controller.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        setBridgeStatus('connected');
+        if (!silent) showToast('Yerel köprü servisi bağlı ve hazır ✓');
+        return true;
+      }
+      setBridgeStatus('offline');
+      if (!silent) showToast('Yerel köprü servisi yanıt vermedi.', 'error');
+      return false;
+    } catch {
+      setBridgeStatus('offline');
+      if (!silent) showToast('Yerel köprü kapalı (cd bridge && npm start ile başlatın).', 'error');
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    checkBridgeHealth(true);
+  }, [normalizedBridge]);
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleAll = () => {
+    if (selectedIds.length === companies.length) setSelectedIds([]);
+    else setSelectedIds(companies.map((c) => c.id));
+  };
+
+  const updateCompanyRent = (compId, patch) => {
+    setCompanies((prev) =>
+      prev.map((c) =>
+        c.id === compId
+          ? { ...c, rentConfig: { ...(c.rentConfig || createDefaultRentConfig(false)), ...patch } }
+          : c
+      )
+    );
+  };
+
+  const updateCompanyEmukellef = (compId, patch) => {
+    setCompanies((prev) =>
+      prev.map((c) =>
+        c.id === compId
+          ? { ...c, emukellef: { ...(c.emukellef || createDefaultEmukellef(c.name)), ...patch } }
+          : c
+      )
+    );
+  };
+
+  const updateCompanyCredentials = (compId, credPatch) => {
+    setCompanies((prev) =>
+      prev.map((c) => {
+        if (c.id !== compId) return c;
+        const baseEm = c.emukellef || createDefaultEmukellef(c.name);
+        return {
+          ...c,
+          emukellef: {
+            ...baseEm,
+            credentials: {
+              ...(baseEm.credentials || createDefaultEmukellef(c.name).credentials),
+              ...credPatch,
+            },
+          },
+        };
+      })
+    );
+  };
+
+  const mergeCompanyNotifications = (compId, incomingList) => {
+    if (!Array.isArray(incomingList) || incomingList.length === 0) return;
+    const nowStamp = `${new Date().toISOString().split('T')[0]} ${new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+    setCompanies((prev) =>
+      prev.map((c) => {
+        if (c.id !== compId) return c;
+        const baseEm = c.emukellef || createDefaultEmukellef(c.name);
+        const existing = baseEm.notifications || [];
+        const existingKeys = new Set(existing.map((n) => `${n.date}|${n.title}`));
+        const fresh = incomingList.filter((n) => !existingKeys.has(`${n.date}|${n.title}`));
+        return {
+          ...c,
+          emukellef: {
+            ...baseEm,
+            lastSync: nowStamp,
+            notifications: [...fresh, ...existing],
+          },
+        };
+      })
+    );
+  };
+
+  const mergeCompanyReports = (compId, incomingList) => {
+    if (!Array.isArray(incomingList) || incomingList.length === 0) return;
+    const nowStamp = `${new Date().toISOString().split('T')[0]} ${new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+    setCompanies((prev) =>
+      prev.map((c) => {
+        if (c.id !== compId) return c;
+        const baseEm = c.emukellef || createDefaultEmukellef(c.name);
+        const existing = baseEm.reports || [];
+        const existingKeys = new Set(existing.map((r) => `${r.employeeName}|${r.startDate}|${r.endDate}`));
+        const fresh = incomingList.filter((r) => !existingKeys.has(`${r.employeeName}|${r.startDate}|${r.endDate}`));
+        return {
+          ...c,
+          emukellef: {
+            ...baseEm,
+            lastSync: nowStamp,
+            reports: [...fresh, ...existing],
+          },
+        };
+      })
+    );
+  };
+
+  const handleFetchGibForCompany = async (comp) => {
+    const key = `gib:${comp.id}`;
+    setBusyCompAction(key);
+    try {
+      const res = await fetch(`${normalizedBridge}/api/gib/fetch-tebligat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyId: comp.id,
+          companyName: comp.name,
+          vkn: comp.emukellef?.vkn || '',
+          credentials: comp.emukellef?.credentials || {},
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'GİB sorgusu başarısız.');
+      if (data.notifications?.length) mergeCompanyNotifications(comp.id, data.notifications);
+      setBridgeStatus('connected');
+      showToast(data.message || `${comp.name} e-Tebligat sorgusu tamamlandı.`);
+    } catch {
+      setBridgeStatus('offline');
+      window.open(OFFICIAL_PORTAL_URLS.GIB_DIJITAL, '_blank', 'noopener,noreferrer');
+      showToast(
+        'Yerel köprü kapalı olduğundan GİB Dijital Vergi Dairesi yeni sekmede açıldı. Otomatik çekim için bridge servisini başlatın.'
+      );
+    } finally {
+      setBusyCompAction('');
+    }
+  };
+
+  const handleOpenSgkViziteForCompany = async (comp) => {
+    const key = `sgk:${comp.id}`;
+    setBusyCompAction(key);
+    try {
+      const res = await fetch(`${normalizedBridge}/api/sgk/open-vizite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyId: comp.id,
+          companyName: comp.name,
+          vkn: comp.emukellef?.vkn || '',
+          credentials: comp.emukellef?.credentials || {},
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'SGK e-Vizite açılamadı.');
+      if (data.reports?.length) mergeCompanyReports(comp.id, data.reports);
+      setBridgeStatus('connected');
+      showToast(data.message || `${comp.name} SGK e-Vizite sayfası açıldı.`);
+    } catch {
+      setBridgeStatus('offline');
+      window.open(OFFICIAL_PORTAL_URLS.SGK_EVIZITE, '_blank', 'noopener,noreferrer');
+      showToast(
+        'Yerel köprü kapalı olduğundan SGK e-Vizite sayfası yeni sekmede açıldı. Otomatik giriş ve rapor çekimi için bridge servisini başlatın.'
+      );
+    } finally {
+      setBusyCompAction('');
+    }
+  };
+
+  const handleMarkNotificationRead = (compId, ntfId) => {
+    setCompanies((prev) =>
+      prev.map((c) => {
+        if (c.id !== compId) return c;
+        return {
+          ...c,
+          emukellef: {
+            ...c.emukellef,
+            notifications: (c.emukellef?.notifications || []).map((n) =>
+              n.id === ntfId ? { ...n, status: 'okundu' } : n
+            ),
+          },
+        };
+      })
+    );
+  };
+
+  const handleApproveSgkReport = async (compId, rep, approvalType = 'calismadi') => {
+    const label = approvalType === 'calisti' ? 'Çalıştı' : 'Çalışmadı';
+    let bridgeApproved = false;
+
+    if (bridgeStatus === 'connected') {
+      try {
+        const res = await fetch(`${normalizedBridge}/api/sgk/approve-report`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            companyId: compId,
+            reportId: rep.id,
+            employeeName: rep.employeeName,
+            approvalType,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          bridgeApproved = true;
+          showToast(data.message || `SGK e-Vizite ekranında "${label}" onayı hazırlandı.`);
+        } else if (data.needsLogin) {
+          showToast(data.error, 'error');
+          return;
+        }
+      } catch {
+        setBridgeStatus('offline');
+      }
+    }
+
+    setCompanies((prev) =>
+      prev.map((c) => {
+        if (c.id !== compId) return c;
+        return {
+          ...c,
+          emukellef: {
+            ...c.emukellef,
+            reports: (c.emukellef?.reports || []).map((r) =>
+              r.id === rep.id ? { ...r, status: 'onaylandi', approvalType } : r
+            ),
+          },
+        };
+      })
+    );
+
+    if (!bridgeApproved) {
+      showToast(`Rapor yerelde "${label} Onaylandı" işaretlendi. SGK portalında onaylamak için "SGK Aç" butonunu kullanabilirsiniz.`);
+    }
+  };
+
+  const handleRunBulkScan = async () => {
+    setIsScanning(true);
+    const nowLabel = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    const today = new Date().toISOString().split('T')[0];
+
+    try {
+      const targetPayload = companies
+        .filter((c) => selectedIds.includes(c.id))
+        .map((c) => ({
+          id: c.id,
+          name: c.name,
+          vkn: c.emukellef?.vkn || '',
+          credentials: c.emukellef?.credentials || {},
+        }));
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4500);
+      const res = await fetch(`${normalizedBridge}/api/emukellef/scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companies: targetPayload }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (res.ok) {
+        const data = await res.json();
+        setBridgeStatus('connected');
+        (data.results || []).forEach((item) => {
+          if (item.notifications?.length) mergeCompanyNotifications(item.companyId, item.notifications);
+          if (item.reports?.length) mergeCompanyReports(item.companyId, item.reports);
+        });
+        showToast('Yerel köprü üzerinden açık GİB/SGK oturumları tarandı ve güncellendi.');
+        setIsScanning(false);
+        return;
+      }
+    } catch {
+      setBridgeStatus('offline');
+    }
+
+    setTimeout(() => {
+      setCompanies((prev) =>
+        prev.map((c) => {
+          if (!selectedIds.includes(c.id)) return c;
+          return {
+            ...c,
+            emukellef: {
+              ...(c.emukellef || createDefaultEmukellef(c.name)),
+              lastSync: `${today} ${nowLabel}`,
+            },
+          };
+        })
+      );
+      setIsScanning(false);
+      showToast(`${selectedIds.length} firma senkronize edildi (Canlı GİB/SGK için yerel köprüyü açın).`);
+    }, 500);
+  };
+
+  const allNotifications = companies.flatMap((c) =>
+    (c.emukellef?.notifications || []).map((n) => ({ ...n, companyId: c.id, companyName: c.name }))
+  );
+  const allReports = companies.flatMap((c) =>
+    (c.emukellef?.reports || []).map((r) => ({ ...r, companyId: c.id, companyName: c.name }))
+  );
+
+  return (
+    <div className="p-4 space-y-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <button onClick={onBack} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 shrink-0">
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-slate-900 truncate">e-Mükellef & Otomasyon</h2>
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  bridgeStatus === 'connected'
+                    ? 'bg-emerald-500'
+                    : bridgeStatus === 'checking'
+                    ? 'bg-amber-400 animate-pulse'
+                    : 'bg-slate-400'
+                }`}
+              />
+              <p className="text-[10px] text-slate-500 truncate">
+                {bridgeStatus === 'connected'
+                  ? 'Yerel Köprü Bağlı (GİB/SGK Hazır)'
+                  : 'Tarayıcı Modu (Köprü Kapalı)'}
+              </p>
+            </div>
+          </div>
+        </div>
+        <button
+          onClick={handleRunBulkScan}
+          disabled={isScanning}
+          className="bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 active:scale-95 transition disabled:opacity-60 shrink-0"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
+          <span>{isScanning ? 'Taranıyor' : 'Toplu Tara'}</span>
+        </button>
+      </div>
+
+      <div className="flex gap-1 overflow-x-auto bg-slate-200/70 p-1 rounded-xl">
+        {[
+          { id: 'toplu', label: 'Toplu İşlem' },
+          { id: 'tebligat', label: `Tebligat (${allNotifications.filter((n) => n.status === 'okunmadi').length})` },
+          { id: 'raporlar', label: `SGK Rapor (${allReports.filter((r) => r.status === 'onay_bekliyor').length})` },
+          { id: 'sifreler', label: 'GİB/SGK Şifre' },
+          { id: 'zirve', label: 'Zirve & Köprü' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setInnerTab(t.id)}
+            className={`py-1.5 px-2.5 rounded-lg text-[10px] font-bold whitespace-nowrap shrink-0 transition ${
+              innerTab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {innerTab === 'toplu' && (
+        <div className="space-y-3">
+          <div className="bg-slate-900 text-white rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-emerald-400">Firmalara Tek Tek Girmeden İşle</p>
+                <p className="text-[10px] text-slate-300">{selectedIds.length} / {companies.length} firma seçili</p>
+              </div>
+              <input
+                type="month"
+                value={targetMonth}
+                onChange={(e) => setTargetMonth(e.target.value)}
+                className="px-2.5 py-1.5 bg-white/10 border border-white/20 rounded-xl text-xs font-bold text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => onBatchPostRents(selectedIds, targetMonth)}
+                className="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition"
+              >
+                <Zap className="w-4 h-4" />
+                <span>Toplu Kira Kes</span>
+              </button>
+              <button
+                onClick={() => onBatchPostPayrolls(selectedIds, targetMonth, true)}
+                className="py-2.5 px-3 rounded-xl bg-blue-500 hover:bg-blue-400 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition"
+              >
+                <Briefcase className="w-4 h-4" />
+                <span>Toplu Bordro Kes</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between px-1">
+            <span className="text-xs font-bold text-slate-700">Firma Kira, Bordro & Portal Erişimi</span>
+            <button onClick={toggleAll} className="text-[11px] font-bold text-emerald-600">
+              {selectedIds.length === companies.length ? 'Seçimi Kaldır' : 'Tümünü Seç'}
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            {companies.map((comp) => {
+              const checked = selectedIds.includes(comp.id);
+              const rc = comp.rentConfig || createDefaultRentConfig(false);
+              const paySummary = calculatePayrollSummary(comp.payroll || createDefaultPayroll(false));
+
+              return (
+                <div
+                  key={comp.id}
+                  className={`bg-white rounded-2xl p-3.5 border transition space-y-2.5 ${
+                    checked ? 'border-emerald-400 shadow-sm' : 'border-slate-200/80 opacity-80'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      onClick={() => toggleSelect(comp.id)}
+                      className="flex items-center gap-2 min-w-0 text-left"
+                    >
+                      {checked ? (
+                        <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">{comp.name}</p>
+                        <p className="text-[10px] text-slate-500">
+                          {paySummary.rows.length} personel • Bordro: ₺{formatCurrency(paySummary.totals.employerCost)}
+                        </p>
+                      </div>
+                    </button>
+                    {comp.id !== activeCompanyId && (
+                      <button
+                        onClick={() => onSwitchCompany(comp.id)}
+                        className="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-100 text-slate-700 shrink-0"
+                      >
+                        Aç
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Firma Bazlı GİB e-Tebligat & SGK e-Vizite Hızlı Butonları */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busyCompAction === `gib:${comp.id}`}
+                      onClick={() => handleFetchGibForCompany(comp)}
+                      className="py-1.5 px-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-[10px] font-bold flex items-center justify-center gap-1 disabled:opacity-60"
+                    >
+                      <Globe className="w-3 h-3" />
+                      <span>{busyCompAction === `gib:${comp.id}` ? 'GİB Açılıyor...' : 'GİB e-Tebligat Çek'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyCompAction === `sgk:${comp.id}`}
+                      onClick={() => handleOpenSgkViziteForCompany(comp)}
+                      className="py-1.5 px-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-[10px] font-bold flex items-center justify-center gap-1 disabled:opacity-60"
+                    >
+                      <ShieldCheck className="w-3 h-3" />
+                      <span>{busyCompAction === `sgk:${comp.id}` ? 'SGK Açılıyor...' : 'SGK Rapor Aç & Çek'}</span>
+                    </button>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <div>
+                        <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Kira Türü</label>
+                        <select
+                          value={rc.rentType}
+                          onChange={(e) => updateCompanyRent(comp.id, { rentType: e.target.value })}
+                          className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold"
+                        >
+                          <option value="stopajli">Stopajlı (%20)</option>
+                          <option value="faturali">Faturalı (+KDV)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Girilen Tutar</label>
+                        <select
+                          value={rc.calcMode}
+                          onChange={(e) => updateCompanyRent(comp.id, { calcMode: e.target.value })}
+                          className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold"
+                        >
+                          <option value="net">Net Kira</option>
+                          <option value="brut">Brüt Kira</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[9px] font-bold text-emerald-700 mb-0.5">Aylık Kira (₺) *</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="100"
+                          value={rc.amount === 0 ? '' : rc.amount}
+                          onChange={(e) => updateCompanyRent(comp.id, { amount: parseFloat(e.target.value) || 0 })}
+                          placeholder="Örn: 25000"
+                          className="w-full px-2 py-1.5 bg-emerald-50/50 border border-emerald-300 rounded-lg text-xs font-extrabold text-right"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div>
+                        <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Mal Sahibi / Açıklama</label>
+                        <input
+                          type="text"
+                          value={rc.landlordName || ''}
+                          onChange={(e) => updateCompanyRent(comp.id, { landlordName: e.target.value })}
+                          placeholder="Mal sahibi adı"
+                          className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Karşı Hesap (Alacak)</label>
+                        <select
+                          value={rc.paymentMethod || '336.01'}
+                          onChange={(e) => updateCompanyRent(comp.id, { paymentMethod: e.target.value })}
+                          className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-bold"
+                        >
+                          <option value="336.01">336.01 Mal Sahibi (Borç)</option>
+                          <option value="102.01">102.01 Bankadan Öde</option>
+                          <option value="100.01">100.01 Kasadan Öde</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {(Number(rc.amount) || 0) > 0 && (() => {
+                      const amt = Number(rc.amount) || 0;
+                      if (rc.rentType === 'faturali') {
+                        const vr = (Number(rc.vatRate) || 20) / 100;
+                        const base = rc.calcMode === 'brut' ? amt / (1 + vr) : amt;
+                        const vat = base * vr;
+                        return (
+                          <div className="text-[10px] bg-slate-50 px-2.5 py-1.5 rounded-lg flex justify-between text-slate-600 tabular-nums">
+                            <span>770.02: <strong>₺{formatCurrency(base)}</strong></span>
+                            <span>191 KDV: <strong>₺{formatCurrency(vat)}</strong></span>
+                            <span>Top: <strong>₺{formatCurrency(base + vat)}</strong></span>
+                          </div>
+                        );
+                      }
+                      const sr = (Number(rc.stopajRate) || 20) / 100;
+                      const gross = rc.calcMode === 'net' ? amt / (1 - sr) : amt;
+                      const stopaj = gross * sr;
+                      const netP = gross - stopaj;
+                      return (
+                        <div className="text-[10px] bg-slate-50 px-2.5 py-1.5 rounded-lg flex justify-between text-slate-600 tabular-nums">
+                          <span>770 Brüt: <strong>₺{formatCurrency(gross)}</strong></span>
+                          <span>360 Stp: <strong>₺{formatCurrency(stopaj)}</strong></span>
+                          <span>Net: <strong>₺{formatCurrency(netP)}</strong></span>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {innerTab === 'tebligat' && (
+        <div className="space-y-3">
+          <div className="bg-white rounded-2xl p-3 border border-indigo-200 space-y-2">
+            <p className="text-[11px] font-bold text-indigo-950">Firma Bazlı GİB e-Tebligat Çek</p>
+            <div className="flex flex-wrap gap-1.5">
+              {companies.map((c) => (
+                <button
+                  key={c.id}
+                  disabled={busyCompAction === `gib:${c.id}`}
+                  onClick={() => handleFetchGibForCompany(c)}
+                  className="px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white text-[10px] font-bold flex items-center gap-1 disabled:opacity-60"
+                >
+                  <Globe className="w-3 h-3" />
+                  <span>{c.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {allNotifications.length === 0 ? (
+            <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-dashed border-slate-300">
+              Kayıtlı e-Tebligat bulunmuyor.
+            </div>
+          ) : (
+            allNotifications.map((n) => (
+              <div
+                key={n.id}
+                className={`bg-white rounded-2xl p-3.5 border space-y-1.5 ${
+                  n.status === 'okunmadi' ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200/80'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900 text-white">
+                    {n.source}
+                  </span>
+                  <span className="text-[10px] text-slate-400">{n.date}</span>
+                </div>
+                <p className="text-xs font-bold text-slate-900">{n.companyName}</p>
+                <p className="text-[11px] text-slate-600">{n.title}</p>
+                <div className="flex items-center justify-between pt-1">
+                  <span
+                    className={`text-[10px] font-bold ${
+                      n.status === 'okunmadi' ? 'text-rose-600' : 'text-emerald-600'
+                    }`}
+                  >
+                    {n.status === 'okunmadi' ? '● Okunmadı' : '✓ Okundu'}
+                  </span>
+                  {n.status === 'okunmadi' && (
+                    <button
+                      onClick={() => handleMarkNotificationRead(n.companyId, n.id)}
+                      className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-white"
+                    >
+                      Okundu İşaretle
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {innerTab === 'raporlar' && (
+        <div className="space-y-3">
+          <div className="bg-white rounded-2xl p-3 border border-blue-200 space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-bold text-blue-950">SGK e-Vizite Rapor Onaylama Sayfasını Aç</p>
+              <a
+                href={OFFICIAL_PORTAL_URLS.SGK_EVIZITE}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[10px] font-bold text-blue-600 flex items-center gap-0.5"
+              >
+                <span>Portal</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {companies.map((c) => (
+                <button
+                  key={c.id}
+                  disabled={busyCompAction === `sgk:${c.id}`}
+                  onClick={() => handleOpenSgkViziteForCompany(c)}
+                  className="px-2.5 py-1.5 rounded-xl bg-blue-600 text-white text-[10px] font-bold flex items-center gap-1 disabled:opacity-60"
+                >
+                  <ShieldCheck className="w-3 h-3" />
+                  <span>{c.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {allReports.length === 0 ? (
+            <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-dashed border-slate-300">
+              Onay bekleyen SGK istirahat raporu bulunmuyor.
+            </div>
+          ) : (
+            allReports.map((r) => (
+              <div key={r.id} className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-900">{r.companyName}</span>
+                  <span
+                    className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                      r.status === 'onay_bekliyor'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {r.status === 'onay_bekliyor' ? 'Onay Bekliyor' : 'Onaylandı'}
+                  </span>
+                </div>
+                <p className="text-[11px] font-semibold text-slate-700">
+                  {r.employeeName} • {r.type} ({r.days} Gün)
+                </p>
+                <div className="flex items-center justify-between gap-2 pt-1 text-[10px] text-slate-500 flex-wrap">
+                  <span>{r.startDate} → {r.endDate}</span>
+                  {r.status === 'onay_bekliyor' && (
+                    <div className="flex gap-1.5">
+                      <button
+                        onClick={() => handleApproveSgkReport(r.companyId, r, 'calismadi')}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold"
+                      >
+                        Çalışmadı Onayla
+                      </button>
+                      <button
+                        onClick={() => handleApproveSgkReport(r.companyId, r, 'calisti')}
+                        className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold"
+                      >
+                        Çalıştı Onayla
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {innerTab === 'sifreler' && (() => {
+        const targetComp = companies.find((c) => c.id === vaultCompId) || companies[0];
+        const em = targetComp?.emukellef || createDefaultEmukellef(targetComp?.name);
+        const cred = em.credentials || createDefaultEmukellef(targetComp?.name).credentials;
+        const gibReady = Boolean(cred.useSmmmLogin || (cred.gibUserCode && cred.gibPassword));
+        const sgkReady = Boolean(cred.sgkUser && cred.sgkSystemPass && cred.sgkWorkplacePass);
+
+        return (
+          <div className="space-y-3">
+            <div className="bg-slate-900 text-white rounded-2xl p-3.5 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Key className="w-4 h-4 text-amber-300" />
+                  <h3 className="text-xs font-bold">Mükellef GİB & SGK Şifre Kasası</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSecrets((p) => !p)}
+                  className="text-[10px] font-bold px-2 py-1 rounded-lg bg-white/10 text-slate-200 flex items-center gap-1"
+                >
+                  {showSecrets ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                  <span>{showSecrets ? 'Gizle' : 'Göster'}</span>
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-300 leading-relaxed">
+                Şifreler dış sunucuya gönderilmez; yalnızca kendi cihazınızda saklanır ve yerel köprü servisiyle GİB e-Tebligat ve SGK e-Vizite ekranlarını ön-doldurmakta kullanılır. Güvenlik kodları (CAPTCHA) görünür tarayıcıda kullanıcı tarafından girilir.
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2">
+              <label className="block text-[10px] font-bold text-slate-500">Şifre Girilecek Firma</label>
+              <select
+                value={targetComp?.id || ''}
+                onChange={(e) => setVaultCompId(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+              >
+                {companies.map((c) => {
+                  const cr = c.emukellef?.credentials || {};
+                  const gOk = cr.useSmmmLogin || (cr.gibUserCode && cr.gibPassword);
+                  const sOk = cr.sgkUser && cr.sgkSystemPass && cr.sgkWorkplacePass;
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {c.name} {gOk ? '[GİB ✓]' : '[GİB -]'} {sOk ? '[SGK ✓]' : '[SGK -]'}
+                    </option>
+                  );
+                })}
+              </select>
+              <div className="flex gap-2 text-[10px] font-bold pt-0.5">
+                <span className={`px-2 py-0.5 rounded-md ${gibReady ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                  {gibReady ? 'GİB Bilgisi Hazır ✓' : 'GİB Şifresi Eksik'}
+                </span>
+                <span className={`px-2 py-0.5 rounded-md ${sgkReady ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                  {sgkReady ? 'SGK e-Vizite Hazır ✓' : 'SGK Şifresi Eksik'}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-slate-900">1. GİB Dijital Vergi Dairesi (e-Tebligat)</h4>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">GİB</span>
+              </div>
+
+              <div>
+                <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Vergi No (VKN) / TCKN</label>
+                <input
+                  type="text"
+                  value={em.vkn || ''}
+                  onChange={(e) => updateCompanyEmukellef(targetComp.id, { vkn: e.target.value })}
+                  placeholder="10 veya 11 haneli VKN/TCKN"
+                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold"
+                />
+              </div>
+
+              <label className="flex items-center justify-between text-[11px] text-slate-700 bg-slate-50 p-2.5 rounded-xl cursor-pointer">
+                <span>SMMM Aracılık Şifresi ile Giriş Yap (Mükellef şifresiz)</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(cred.useSmmmLogin)}
+                  onChange={(e) => updateCompanyCredentials(targetComp.id, { useSmmmLogin: e.target.checked })}
+                  className="w-4 h-4 accent-emerald-600"
+                />
+              </label>
+
+              {!cred.useSmmmLogin && (
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Kullanıcı Kodu</label>
+                    <input
+                      type="text"
+                      value={cred.gibUserCode || ''}
+                      onChange={(e) => updateCompanyCredentials(targetComp.id, { gibUserCode: e.target.value })}
+                      placeholder="GİB Kodu"
+                      className="w-full px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Parola</label>
+                    <input
+                      type={showSecrets ? 'text' : 'password'}
+                      value={cred.gibPassword || ''}
+                      onChange={(e) => updateCompanyCredentials(targetComp.id, { gibPassword: e.target.value })}
+                      placeholder="••••••"
+                      className="w-full px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Şifre</label>
+                    <input
+                      type={showSecrets ? 'text' : 'password'}
+                      value={cred.gibPin || ''}
+                      onChange={(e) => updateCompanyCredentials(targetComp.id, { gibPin: e.target.value })}
+                      placeholder="••••••"
+                      className="w-full px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-slate-900">2. SGK e-Vizite (İstirahat Raporu)</h4>
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">SGK</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">SGK Kullanıcı Adı</label>
+                  <input
+                    type="text"
+                    value={cred.sgkUser || ''}
+                    onChange={(e) => updateCompanyCredentials(targetComp.id, { sgkUser: e.target.value })}
+                    placeholder="Örn: 12345678901"
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">İşyeri Kodu (3 Hane)</label>
+                  <input
+                    type="text"
+                    value={cred.sgkWorkplaceCode || ''}
+                    onChange={(e) => updateCompanyCredentials(targetComp.id, { sgkWorkplaceCode: e.target.value })}
+                    placeholder="Örn: 016"
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">Sistem Şifresi</label>
+                  <input
+                    type={showSecrets ? 'text' : 'password'}
+                    value={cred.sgkSystemPass || ''}
+                    onChange={(e) => updateCompanyCredentials(targetComp.id, { sgkSystemPass: e.target.value })}
+                    placeholder="••••••"
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 mb-0.5">İşyeri Şifresi</label>
+                  <input
+                    type={showSecrets ? 'text' : 'password'}
+                    value={cred.sgkWorkplacePass || ''}
+                    onChange={(e) => updateCompanyCredentials(targetComp.id, { sgkWorkplacePass: e.target.value })}
+                    placeholder="••••••"
+                    className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => showToast(`${targetComp.name} GİB & SGK bilgileri cihaza kaydedildi.`)}
+                className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold active:scale-95 transition"
+              >
+                Şifreleri Kaydet ve Hazırla
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {innerTab === 'zirve' && (
+        <div className="space-y-3">
+          <div className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-3">
+            <div className="flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+              <div>
+                <h3 className="text-xs font-bold text-slate-900">Zirve Muhasebe Toplu Fiş Aktarımı</h3>
+                <p className="text-[10px] text-slate-500">
+                  Seçili {selectedIds.length} firmanın {targetMonth} fişlerini Zirve Excel şablonuna aktarır.
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="month"
+                value={targetMonth}
+                onChange={(e) => setTargetMonth(e.target.value)}
+                className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+              />
+              <button
+                onClick={() => onExportZirveExcel(selectedIds, targetMonth)}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold active:scale-95 transition shrink-0"
+              >
+                Zirve (.xls) İndir
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl p-4 border border-slate-200/90 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Server className="w-4 h-4 text-indigo-600" />
+                <h3 className="text-xs font-bold text-slate-900">Defterify Yerel Köprü Servisi</h3>
+              </div>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  bridgeStatus === 'connected'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {bridgeStatus === 'connected' ? 'Bağlı ✓' : 'Kapalı'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              Bilgisayarınızda <code className="bg-slate-100 px-1 rounded">cd bridge &amp;&amp; npm install &amp;&amp; npm start</code> komutunu çalıştırdığınızda İŞKUR/NACE kod çekme, GİB e-Tebligat ve SGK e-Vizite rapor onaylama otomatik devreye girer.
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={bridgeUrl}
+                onChange={(e) => setBridgeUrl(e.target.value)}
+                className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold"
+              />
+              <button
+                type="button"
+                onClick={() => checkBridgeHealth(false)}
+                className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0"
+              >
+                Test Et
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// RAPORLAR İÇİ HIZLI BORDRO & SGK İŞKOLU BÖLÜMÜ
+// ============================================================================
+function PayrollAndSgkSection({
+  payroll,
+  setPayroll,
+  payrollSummary,
+  naceCatalog = SGK_ISKOLU_LIST,
+  onSyncNace,
+  onImportNaceFile,
+  onPostPayrollVoucher,
+  showToast,
+}) {
+  const { workplace, params, rows, totals } = payrollSummary;
+  const [innerTab, setInnerTab] = useState('bordro');
+  const [naceSearch, setNaceSearch] = useState('');
+  const [syncingNace, setSyncingNace] = useState(false);
+  const naceFileRef = useRef(null);
+  const [customNace, setCustomNace] = useState({
+    code: '',
+    title: '',
+    hazard: 'Tehlikeli',
+    isManufacturing: false,
+  });
+  const [payrollMonth, setPayrollMonth] = useState(getCurrentMonthPrefix());
+  const [carryCumulative, setCarryCumulative] = useState(true);
+
+  const [empForm, setEmpForm] = useState({
+    name: '',
+    role: '',
+    department: 'uretim',
+    status: 'normal',
+    salaryType: 'brut',
+    amount: '',
+    days: '30',
+    cumulativeTaxBase: '0',
+    apply5510: true,
+  });
+
+  const filteredNace = useMemo(() => {
+    const q = naceSearch.trim().toLowerCase();
+    if (!q) return naceCatalog;
+    return naceCatalog.filter(
+      (n) =>
+        n.code.toLowerCase().includes(q) ||
+        n.title.toLowerCase().includes(q) ||
+        (n.hazard || '').toLowerCase().includes(q)
+    );
+  }, [naceSearch, naceCatalog]);
+
+  const handleSelectNace = (item) => {
+    setPayroll((prev) => ({
+      ...prev,
+      sgkWorkplace: {
+        ...prev.sgkWorkplace,
+        naceCode: item.code,
+        naceTitle: item.title,
+        hazardClass: item.hazard,
+        isManufacturing: item.isManufacturing,
+        kvskRate: item.kvskRate ?? 2.25,
+        incentive5510Rate: item.isManufacturing ? 5 : 4,
+      },
+    }));
+    showToast(`SGK İşkolu Kodu ${item.code} (${item.hazard}) olarak tanımlandı.`);
+  };
+
+  const handleSaveCustomNace = (e) => {
+    e.preventDefault();
+    if (!customNace.code.trim() || !customNace.title.trim()) {
+      showToast('İşkolu (NACE) kodu ve faaliyet adı zorunludur.', 'error');
+      return;
+    }
+    handleSelectNace({
+      code: customNace.code.trim(),
+      title: customNace.title.trim(),
+      hazard: customNace.hazard,
+      isManufacturing: customNace.isManufacturing,
+      kvskRate: workplace.kvskRate || 2.25,
+    });
+    setCustomNace({ code: '', title: '', hazard: 'Tehlikeli', isManufacturing: false });
+  };
+
+  const handleAddEmployee = (e) => {
+    e.preventDefault();
+    if (!empForm.name.trim() || !(parseFloat(empForm.amount) > 0)) {
+      showToast('Personel adı ve geçerli bir maaş tutarı girin.', 'error');
+      return;
+    }
+    const newEmp = {
+      id: `emp-${Date.now()}`,
+      name: empForm.name.trim(),
+      role: empForm.role.trim() || 'Personel',
+      department: empForm.department,
+      status: empForm.status,
+      salaryType: empForm.salaryType,
+      amount: parseFloat(empForm.amount),
+      days: Math.min(30, Math.max(1, parseInt(empForm.days, 10) || 30)),
+      cumulativeTaxBase: parseFloat(empForm.cumulativeTaxBase) || 0,
+      apply5510: empForm.apply5510,
+    };
+    setPayroll((prev) => ({
+      ...prev,
+      employees: [...(prev.employees || []), newEmp],
+    }));
+    setEmpForm({
+      name: '',
+      role: '',
+      department: 'uretim',
+      status: 'normal',
+      salaryType: 'brut',
+      amount: '',
+      days: '30',
+      cumulativeTaxBase: '0',
+      apply5510: true,
+    });
+    showToast(`${newEmp.name} bordro listesine eklendi.`);
+    setInnerTab('bordro');
+  };
+
+  const handleRemoveEmployee = (id) => {
+    setPayroll((prev) => ({
+      ...prev,
+      employees: (prev.employees || []).filter((e) => e.id !== id),
+    }));
+    showToast('Personel listeden kaldırıldı.');
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="bg-slate-900 text-white rounded-2xl p-4 space-y-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-400/30 font-mono">
+                NACE {workplace.naceCode}
+              </span>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                  workplace.hazardClass === 'Çok Tehlikeli'
+                    ? 'bg-rose-500/20 text-rose-300'
+                    : workplace.hazardClass === 'Tehlikeli'
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'bg-emerald-500/20 text-emerald-300'
+                }`}
+              >
+                {workplace.hazardClass}
+              </span>
+              <span className="text-[10px] font-semibold text-slate-300">
+                KVSK %{workplace.kvskRate} • 5510 %{workplace.incentive5510Rate}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-300 truncate mt-1">{workplace.naceTitle}</p>
+          </div>
+          <button
+            onClick={() => setInnerTab('iskolu')}
+            className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-300 shrink-0"
+          >
+            İşkolu Seç
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-center pt-1.5 border-t border-white/10">
           <div className="bg-white/5 rounded-xl p-2">
-            <p className="text-[9px] text-slate-400">Envanter Değeri</p>
+            <p className="text-[9px] text-slate-400">Toplam Net (335)</p>
             <p className="text-xs font-extrabold text-emerald-400 tabular-nums mt-0.5">
-              ₺{formatCurrency(valuation.totalInventoryValue)}
+              ₺{formatCurrency(totals.net)}
             </p>
           </div>
           <div className="bg-white/5 rounded-xl p-2">
-            <p className="text-[9px] text-slate-400">Toplam SMM</p>
+            <p className="text-[9px] text-slate-400">SGK + Vergi</p>
             <p className="text-xs font-extrabold text-amber-300 tabular-nums mt-0.5">
-              ₺{formatCurrency(valuation.totalCogs)}
+              ₺{formatCurrency(totals.totalSgk + totals.incomeTax + totals.stampTax)}
             </p>
           </div>
           <div className="bg-white/5 rounded-xl p-2">
-            <p className="text-[9px] text-slate-400">Brüt Satış Kârı</p>
+            <p className="text-[9px] text-slate-400">İşveren Maliyeti</p>
             <p className="text-xs font-extrabold text-indigo-300 tabular-nums mt-0.5">
-              ₺{formatCurrency(valuation.totalGrossProfit)}
+              ₺{formatCurrency(totals.employerCost)}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Alt Mod Seçimi */}
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-4 gap-1">
         {[
-          { id: 'envanter', label: 'Envanter & Kart' },
-          { id: 'hareket', label: 'Alış / Satış (SMM)' },
-          { id: 'uretim', label: 'Üretim & Reçete' },
+          { id: 'bordro', label: 'Bordro' },
+          { id: 'iskolu', label: 'SGK İşkolu' },
+          { id: 'personel', label: '+ Personel' },
+          { id: 'parametre', label: 'Oranlar' },
         ].map((t) => (
           <button
             key={t.id}
             onClick={() => setInnerTab(t.id)}
-            className={`py-2 rounded-xl text-[11px] font-bold border transition ${
+            className={`py-2 rounded-xl text-[10px] font-bold border transition ${
               innerTab === t.id
-                ? 'bg-emerald-600 text-white border-emerald-600'
+                ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-white text-slate-600 border-slate-200'
             }`}
           >
@@ -6024,446 +10487,255 @@ function InventoryAndProductionSection({
         ))}
       </div>
 
-      {/* 1. ENVANTER LİSTESİ & YENİ STOK KARTI */}
-      {innerTab === 'envanter' && (
+      {innerTab === 'bordro' && (
         <div className="space-y-3">
-          <div className="space-y-2">
-            {valuation.itemList.length === 0 ? (
-              <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-dashed border-slate-300">
-                Henüz stok kartı bulunmuyor.
-              </div>
-            ) : (
-              valuation.itemList.map((it) => {
-                const unitProfit = it.salePrice > 0 && it.unitCost > 0 ? it.salePrice - it.unitCost : 0;
-                return (
-                  <div key={it.id} className="bg-white rounded-xl p-3 border border-slate-200/80 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">
-                          {it.code}
-                        </span>
-                        <span className="text-xs font-bold text-slate-800 truncate">{it.name}</span>
-                      </div>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                          it.isLowStock ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'
-                        }`}
-                      >
-                        {it.currentQty.toFixed(2)} {it.unit}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1 text-[10px] text-slate-500 pt-1 border-t border-slate-100">
-                      <div>
-                        <span>Birim Mal.: </span>
-                        <strong className="text-slate-800 tabular-nums">₺{formatCurrency(it.unitCost)}</strong>
-                      </div>
-                      <div>
-                        <span>Envanter: </span>
-                        <strong className="text-emerald-700 tabular-nums">₺{formatCurrency(it.totalValue)}</strong>
-                      </div>
-                      <div className="text-right">
-                        <span>SMM: </span>
-                        <strong className="text-amber-700 tabular-nums">₺{formatCurrency(it.totalCogs)}</strong>
-                      </div>
-                    </div>
-                    {it.salePrice > 0 && (
-                      <div className="flex justify-between text-[10px] bg-slate-50 px-2 py-1 rounded-lg">
-                        <span>Satış Fiyatı: <strong>₺{formatCurrency(it.salePrice)}</strong></span>
-                        <span className={unitProfit >= 0 ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}>
-                          Birim Kâr: ₺{formatCurrency(unitProfit)}
+          {rows.length === 0 ? (
+            <div className="bg-white rounded-2xl p-6 text-center border border-dashed border-slate-300 space-y-2">
+              <p className="text-xs text-slate-500">Bu firmada henüz kayıtlı personel yok.</p>
+              <button onClick={() => setInnerTab('personel')} className="text-xs font-bold text-blue-600 hover:underline">
+                + İlk Personeli Ekle
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {rows.map((r) => (
+                <div key={r.id} className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-bold text-slate-900">{r.name}</span>
+                        <span
+                          className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                            r.department === 'uretim' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {r.department === 'uretim' ? '720 Üretim' : '770 Yönetim'}
                         </span>
                       </div>
-                    )}
+                      <p className="text-[10px] text-slate-500">
+                        {r.role} • {r.days} gün • {r.salaryType === 'net' ? 'Netten Brüte' : 'Brütten Nete'}
+                      </p>
+                    </div>
+                    <button onClick={() => handleRemoveEmployee(r.id)} className="p-1 text-slate-400 hover:text-rose-600">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                );
-              })
-            )}
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px] pt-1.5 border-t border-slate-100">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Brüt Ücret:</span>
+                      <span className="font-bold text-slate-800 tabular-nums">₺{formatCurrency(r.gross)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-emerald-600 font-medium">Net Maaş:</span>
+                      <span className="font-extrabold text-emerald-700 tabular-nums">₺{formatCurrency(r.netSalary)}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3 shadow-sm">
+            <h3 className="text-xs font-bold text-slate-900">Tek Tuşla TDHP Bordro Tahakkuku</h3>
+            <label className="flex items-center justify-between text-[11px] text-slate-600 cursor-pointer">
+              <span>Kümülatif vergi matrahlarını bir sonraki aya aktar</span>
+              <input
+                type="checkbox"
+                checked={carryCumulative}
+                onChange={(e) => setCarryCumulative(e.target.checked)}
+                className="w-4 h-4 accent-blue-600"
+              />
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="month"
+                value={payrollMonth}
+                onChange={(e) => setPayrollMonth(e.target.value)}
+                className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+              />
+              <button
+                onClick={() => onPostPayrollVoucher({ yearMonth: payrollMonth, carryCumulative })}
+                className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold active:scale-95 transition shrink-0"
+              >
+                Tahakkuk Fişi Kes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {innerTab === 'iskolu' && (
+        <div className="space-y-3">
+          <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-900">SGK İşkolu Kodu (NACE • {naceCatalog.length})</p>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  disabled={syncingNace}
+                  onClick={async () => {
+                    if (!onSyncNace) return;
+                    setSyncingNace(true);
+                    await onSyncNace(naceSearch);
+                    setSyncingNace(false);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold flex items-center gap-1"
+                >
+                  <RefreshCw className={`w-3 h-3 ${syncingNace ? 'animate-spin' : ''}`} />
+                  <span>SGK Çek</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => naceFileRef.current?.click()}
+                  className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-bold"
+                >
+                  CSV
+                </button>
+                <input
+                  ref={naceFileRef}
+                  type="file"
+                  accept=".csv,.txt,.json"
+                  className="hidden"
+                  onChange={(e) => {
+                    onImportNaceFile?.(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+            </div>
+            <input
+              type="text"
+              value={naceSearch}
+              onChange={(e) => setNaceSearch(e.target.value)}
+              placeholder="Kod veya sektör ara..."
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+            />
+            <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl">
+              {filteredNace.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => handleSelectNace(item)}
+                  className={`w-full p-2.5 text-left flex items-start justify-between gap-2 ${
+                    workplace.naceCode === item.code ? 'bg-blue-50' : 'hover:bg-slate-50'
+                  }`}
+                >
+                  <div>
+                    <span className="font-mono text-[11px] font-bold text-blue-700 mr-1.5">{item.code}</span>
+                    <span className="text-[11px] text-slate-700">{item.title}</span>
+                  </div>
+                  {workplace.naceCode === item.code && <Check className="w-4 h-4 text-blue-600 shrink-0" />}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Yeni Stok Kartı Formu */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (onAddItem(newItem)) {
-                setNewItem({ code: '', name: '', category: 'ticari', unit: 'adet', salePrice: '', minStock: '5' });
-              }
-            }}
-            className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5"
-          >
-            <p className="text-xs font-bold text-slate-900">+ Yeni Stok Kartı Tanımla</p>
+          <form onSubmit={handleSaveCustomNace} className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+            <p className="text-xs font-bold text-slate-900">Manuel İşkolu Kodu Gir</p>
             <div className="grid grid-cols-3 gap-2">
               <input
                 type="text"
-                value={newItem.code}
-                onChange={(e) => setNewItem((p) => ({ ...p, code: e.target.value }))}
-                placeholder="Kod (HM-01)"
+                value={customNace.code}
+                onChange={(e) => setCustomNace((p) => ({ ...p, code: e.target.value }))}
+                placeholder="Kod (47.91)"
                 className="col-span-1 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold"
               />
               <input
                 type="text"
-                value={newItem.name}
-                onChange={(e) => setNewItem((p) => ({ ...p, name: e.target.value }))}
-                placeholder="Stok / Ürün Adı"
+                value={customNace.title}
+                onChange={(e) => setCustomNace((p) => ({ ...p, title: e.target.value }))}
+                placeholder="Faaliyet Adı"
                 className="col-span-2 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
               />
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <select
-                value={newItem.category}
-                onChange={(e) => setNewItem((p) => ({ ...p, category: e.target.value }))}
-                className="px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
-              >
-                <option value="hammadde">150 Hammadde</option>
-                <option value="ticari">153 Ticari Mal</option>
-                <option value="mamul">152 Mamul</option>
-              </select>
-              <input
-                type="text"
-                value={newItem.unit}
-                onChange={(e) => setNewItem((p) => ({ ...p, unit: e.target.value }))}
-                placeholder="Birim (kg/adet)"
-                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-              />
-              <input
-                type="number"
-                value={newItem.salePrice}
-                onChange={(e) => setNewItem((p) => ({ ...p, salePrice: e.target.value }))}
-                placeholder="Satış Fiyatı ₺"
-                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold active:scale-95 transition"
-            >
-              Stok Kartını Kaydet
+            <button type="submit" className="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">
+              Özel İşkolu Kodunu Uygula
             </button>
           </form>
         </div>
       )}
 
-      {/* 2. STOK ALIŞ / SATIŞ VE OTOMATİK SMM */}
-      {innerTab === 'hareket' && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (onStockTransaction(tx)) {
-              setTx((p) => ({ ...p, qty: '', unitCost: '', unitPrice: '', note: '' }));
-            }
-          }}
-          className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3"
-        >
-          <p className="text-xs font-bold text-slate-900">Stok Hareketi & Otomatik SMM</p>
+      {innerTab === 'personel' && (
+        <form onSubmit={handleAddEmployee} className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3">
+          <p className="text-xs font-bold text-slate-900">+ Yeni Personel Kartı Ekle</p>
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setTx((p) => ({ ...p, type: 'in' }))}
-              className={`py-2 rounded-xl text-xs font-bold border ${
-                tx.type === 'in' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-600 border-slate-200'
-              }`}
-            >
-              + Stok Alışı (Giriş)
-            </button>
-            <button
-              type="button"
-              onClick={() => setTx((p) => ({ ...p, type: 'out' }))}
-              className={`py-2 rounded-xl text-xs font-bold border ${
-                tx.type === 'out' ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-50 text-slate-600 border-slate-200'
-              }`}
-            >
-              - Stok Satışı (SMM)
-            </button>
+            <input
+              type="text"
+              value={empForm.name}
+              onChange={(e) => setEmpForm((p) => ({ ...p, name: e.target.value }))}
+              placeholder="Ad Soyad"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
+            />
+            <input
+              type="text"
+              value={empForm.role}
+              onChange={(e) => setEmpForm((p) => ({ ...p, role: e.target.value }))}
+              placeholder="Görevi"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+            />
           </div>
-
-          <select
-            value={tx.itemId}
-            onChange={(e) => setTx((p) => ({ ...p, itemId: e.target.value }))}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
-          >
-            <option value="">-- Stok Seçin --</option>
-            {inventory.items.map((it) => (
-              <option key={it.id} value={it.id}>
-                {it.code} - {it.name} (Mevcut: {(valuation.byItem[it.id]?.currentQty || 0).toFixed(2)} {it.unit})
-              </option>
-            ))}
-          </select>
-
           <div className="grid grid-cols-3 gap-2">
+            <select
+              value={empForm.salaryType}
+              onChange={(e) => setEmpForm((p) => ({ ...p, salaryType: e.target.value }))}
+              className="px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
+            >
+              <option value="brut">Brüt</option>
+              <option value="net">Net</option>
+            </select>
             <input
               type="number"
               step="0.01"
-              value={tx.qty}
-              onChange={(e) => setTx((p) => ({ ...p, qty: e.target.value }))}
-              placeholder="Miktar"
+              value={empForm.amount}
+              onChange={(e) => setEmpForm((p) => ({ ...p, amount: e.target.value }))}
+              placeholder="Tutar (₺)"
               className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
             />
-            {tx.type === 'in' ? (
-              <input
-                type="number"
-                step="0.01"
-                value={tx.unitCost}
-                onChange={(e) => setTx((p) => ({ ...p, unitCost: e.target.value }))}
-                placeholder="Birim Alış ₺"
-                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
-              />
-            ) : (
-              <input
-                type="number"
-                step="0.01"
-                value={tx.unitPrice}
-                onChange={(e) => setTx((p) => ({ ...p, unitPrice: e.target.value }))}
-                placeholder="Birim Satış ₺"
-                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
-              />
-            )}
-            <select
-              value={tx.vatRate}
-              onChange={(e) => setTx((p) => ({ ...p, vatRate: e.target.value }))}
-              className="px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
-            >
-              <option value="20">%20 KDV</option>
-              <option value="10">%10 KDV</option>
-              <option value="1">%1 KDV</option>
-              <option value="0">KDV Yok</option>
-            </select>
-          </div>
-
-          <input
-            type="text"
-            value={tx.note}
-            onChange={(e) => setTx((p) => ({ ...p, note: e.target.value }))}
-            placeholder="İşlem açıklaması (opsiyonel)"
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-          />
-
-          <label className="flex items-center justify-between text-[11px] text-slate-600 cursor-pointer">
-            <span>Otomatik TDHP Yevmiye + SMM (620/621) Fişi Kes</span>
             <input
-              type="checkbox"
-              checked={tx.postVoucher}
-              onChange={(e) => setTx((p) => ({ ...p, postVoucher: e.target.checked }))}
-              className="w-4 h-4 accent-emerald-600"
+              type="number"
+              min="1"
+              max="30"
+              value={empForm.days}
+              onChange={(e) => setEmpForm((p) => ({ ...p, days: e.target.value }))}
+              placeholder="Gün"
+              className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
             />
-          </label>
-
-          <button
-            type="submit"
-            className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold active:scale-95 transition"
-          >
-            {tx.type === 'in' ? 'Stok Girişini Kaydet' : `Satışı Kaydet & ${inventory.valuationMethod} SMM Hesapla`}
+          </div>
+          <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">
+            Personeli Kaydet
           </button>
         </form>
       )}
 
-      {/* 3. ÜRETİM & ÜRÜN AĞACI (REÇETE / BOM) */}
-      {innerTab === 'uretim' && (
-        <div className="space-y-3">
-          {/* Kayıtlı Reçeteler & Üretim Emri */}
-          <div className="space-y-2.5">
-            {(inventory.recipes || []).length === 0 ? (
-              <div className="bg-white rounded-2xl p-5 text-center text-xs text-slate-400 border border-dashed border-slate-300">
-                Henüz ürün reçetesi (ürün ağacı) tanımlanmadı. Aşağıdan yeni reçete ekleyin.
-              </div>
-            ) : (
-              (inventory.recipes || []).map((rcp) => {
-                const product = valuation.byItem[rcp.productId];
-                const estMaterialUnitCost = rcp.components.reduce((sum, c) => {
-                  const raw = valuation.byItem[c.itemId];
-                  return sum + (raw?.unitCost || 0) * c.qtyPerUnit;
-                }, 0);
-                const estTotalUnitCost = estMaterialUnitCost + (Number(rcp.overheadPerUnit) || 0);
-                const estUnitProfit = (product?.salePrice || 0) - estTotalUnitCost;
-
-                return (
-                  <div key={rcp.id} className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                          <Factory className="w-3.5 h-3.5 text-indigo-600" />
-                          <span>{rcp.name}</span>
-                        </p>
-                        <p className="text-[10px] text-slate-500">
-                          Mamul: <strong>{product?.name || '-'}</strong> • Stok: {(product?.currentQty || 0).toFixed(1)} {product?.unit}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[10px] text-slate-400">Tahmini Birim Mal.</p>
-                        <p className="text-xs font-extrabold text-indigo-700 tabular-nums">
-                          ₺{formatCurrency(estTotalUnitCost)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-50 rounded-xl p-2 space-y-1 text-[11px]">
-                      {rcp.components.map((c, idx) => {
-                        const raw = valuation.byItem[c.itemId];
-                        return (
-                          <div key={idx} className="flex justify-between text-slate-600">
-                            <span>• {raw?.name || 'Hammadde'}</span>
-                            <span className="font-semibold">
-                              {c.qtyPerUnit} {raw?.unit} (Stok: {(raw?.currentQty || 0).toFixed(1)})
-                            </span>
-                          </div>
-                        );
-                      })}
-                      {Number(rcp.overheadPerUnit) > 0 && (
-                        <div className="flex justify-between text-slate-500 border-t border-slate-200/60 pt-1">
-                          <span>• İşçilik / Genel Üretim Payı</span>
-                          <span className="font-semibold">₺{formatCurrency(rcp.overheadPerUnit)} / birim</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {product?.salePrice > 0 && (
-                      <div className="flex justify-between text-[11px] px-1">
-                        <span className="text-slate-500">Satış Fiyatı: <strong>₺{formatCurrency(product.salePrice)}</strong></span>
-                        <span className={`font-bold ${estUnitProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-                          Birim Kâr: ₺{formatCurrency(estUnitProfit)}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="flex gap-2 pt-1">
-                      <input
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={prodQtyMap[rcp.id] || ''}
-                        onChange={(e) => setProdQtyMap((p) => ({ ...p, [rcp.id]: e.target.value }))}
-                        placeholder="Üretim Adedi"
-                        className="flex-1 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
-                      />
-                      <button
-                        onClick={() => {
-                          if (
-                            onExecuteProduction({
-                              recipeId: rcp.id,
-                              produceQty: prodQtyMap[rcp.id],
-                              postVoucher: prodPostVoucher,
-                            })
-                          ) {
-                            setProdQtyMap((p) => ({ ...p, [rcp.id]: '' }));
-                          }
-                        }}
-                        className="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold active:scale-95 transition shrink-0"
-                      >
-                        Üret & Stok Düş
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-
-            <label className="flex items-center justify-between text-[11px] text-slate-600 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/80 cursor-pointer">
-              <span>Üretimde 152 Mamul / 150 Hammadde Yevmiye Fişi Kes</span>
+      {innerTab === 'parametre' && (
+        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3">
+          <p className="text-xs font-bold text-slate-900">Yasal Bordro Parametreleri</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[10px] font-semibold text-slate-400 mb-0.5">Brüt Asgari Ücret (₺)</label>
               <input
-                type="checkbox"
-                checked={prodPostVoucher}
-                onChange={(e) => setProdPostVoucher(e.target.checked)}
-                className="w-4 h-4 accent-indigo-600"
-              />
-            </label>
-          </div>
-
-          {/* Yeni Ürün Ağacı (Reçete) Ekleme Formu */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (onAddRecipe(recipeForm)) {
-                setRecipeForm({
-                  productId: mamulItems[0]?.id || '',
-                  name: '',
-                  overheadPerUnit: '0',
-                  components: [{ itemId: rawItems[0]?.id || '', qtyPerUnit: '' }],
-                });
-              }
-            }}
-            className="bg-white rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5"
-          >
-            <p className="text-xs font-bold text-slate-900">+ Yeni Ürün Ağacı (Reçete / BOM)</p>
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={recipeForm.productId}
-                onChange={(e) => setRecipeForm((p) => ({ ...p, productId: e.target.value }))}
-                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
-              >
-                <option value="">-- 152 Mamul Seç --</option>
-                {mamulItems.map((m) => (
-                  <option key={m.id} value={m.id}>{m.code} - {m.name}</option>
-                ))}
-              </select>
-              <input
-                type="text"
-                value={recipeForm.name}
-                onChange={(e) => setRecipeForm((p) => ({ ...p, name: e.target.value }))}
-                placeholder="Reçete Adı"
-                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              {recipeForm.components.map((c, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-1.5">
-                  <select
-                    value={c.itemId}
-                    onChange={(e) =>
-                      setRecipeForm((p) => ({
-                        ...p,
-                        components: p.components.map((x, i) => (i === idx ? { ...x, itemId: e.target.value } : x)),
-                      }))
-                    }
-                    className="col-span-7 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
-                  >
-                    <option value="">-- Hammadde --</option>
-                    {rawItems.map((r) => (
-                      <option key={r.id} value={r.id}>{r.code} - {r.name}</option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    step="0.001"
-                    value={c.qtyPerUnit}
-                    onChange={(e) =>
-                      setRecipeForm((p) => ({
-                        ...p,
-                        components: p.components.map((x, i) => (i === idx ? { ...x, qtyPerUnit: e.target.value } : x)),
-                      }))
-                    }
-                    placeholder="Birim Miktar"
-                    className="col-span-5 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold"
-                  />
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() =>
-                  setRecipeForm((p) => ({
-                    ...p,
-                    components: [...p.components, { itemId: rawItems[0]?.id || '', qtyPerUnit: '' }],
-                  }))
+                type="number"
+                step="0.01"
+                value={params.minWageGross}
+                onChange={(e) =>
+                  setPayroll((p) => ({ ...p, params: { ...p.params, minWageGross: parseFloat(e.target.value) || 0 } }))
                 }
-                className="text-[11px] font-bold text-indigo-600"
-              >
-                + Hammadde Satırı Ekle
-              </button>
+                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+              />
             </div>
-
-            <input
-              type="number"
-              step="0.01"
-              value={recipeForm.overheadPerUnit}
-              onChange={(e) => setRecipeForm((p) => ({ ...p, overheadPerUnit: e.target.value }))}
-              placeholder="Birim Başı İşçilik / G.Ü.G. (₺ - opsiyonel)"
-              className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
-            />
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold active:scale-95 transition"
-            >
-              Reçeteyi Kaydet
-            </button>
-          </form>
+            <div>
+              <label className="block text-[10px] font-semibold text-slate-400 mb-0.5">SGK Tavan Ücreti (₺)</label>
+              <input
+                type="number"
+                step="0.01"
+                value={params.sgkCeiling}
+                onChange={(e) =>
+                  setPayroll((p) => ({ ...p, params: { ...p.params, sgkCeiling: parseFloat(e.target.value) || 0 } }))
+                }
+                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -6490,17 +10762,14 @@ function PeriodEndSection({
 
   return (
     <div className="space-y-3">
-      {/* 1. Ay Sonu Otomatik KDV Tahakkuku */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Percent className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-xs font-bold text-slate-900">Ay Sonu Otomatik KDV Tahakkuku</h3>
-              <p className="text-[10px] text-slate-500">391, 191, 190 → 360.01 Ödenecek KDV</p>
-            </div>
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <Percent className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="text-xs font-bold text-slate-900">Ay Sonu Otomatik KDV Tahakkuku</h3>
+            <p className="text-[10px] text-slate-500">391, 191, 190 → 360.01 Ödenecek KDV</p>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 p-2.5 rounded-xl">
@@ -6523,7 +10792,6 @@ function PeriodEndSection({
         </div>
       </div>
 
-      {/* 2. Dönem Sonu Otomatik Virman, Kapanış ve Açılış Fişleri */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3 shadow-sm">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
@@ -6559,7 +10827,7 @@ function PeriodEndSection({
         <div className="space-y-2 pt-1">
           <button
             onClick={() => onCreatePeriodEndTransferVoucher(closingDate)}
-            className="w-full p-3 rounded-xl bg-indigo-50 hover:bg-indigo-100/80 border border-indigo-200 text-left flex items-center justify-between transition active:scale-[0.99]"
+            className="w-full p-3 rounded-xl bg-indigo-50 hover:bg-indigo-100/80 border border-indigo-200 text-left flex items-center justify-between transition"
           >
             <div>
               <p className="text-xs font-bold text-indigo-950">1. Gelir / Gider → Bilanço (590/591) Virman Fişi</p>
@@ -6570,7 +10838,7 @@ function PeriodEndSection({
 
           <button
             onClick={() => onCreateClosingVoucher(closingDate)}
-            className="w-full p-3 rounded-xl bg-rose-50 hover:bg-rose-100/80 border border-rose-200 text-left flex items-center justify-between transition active:scale-[0.99]"
+            className="w-full p-3 rounded-xl bg-rose-50 hover:bg-rose-100/80 border border-rose-200 text-left flex items-center justify-between transition"
           >
             <div>
               <p className="text-xs font-bold text-rose-950 flex items-center gap-1.5">
@@ -6584,7 +10852,7 @@ function PeriodEndSection({
 
           <button
             onClick={() => onCreateOpeningFromClosingVoucher(openingDate)}
-            className={`w-full p-3 rounded-xl border text-left flex items-center justify-between transition active:scale-[0.99] ${
+            className={`w-full p-3 rounded-xl border text-left flex items-center justify-between transition ${
               hasClosingVoucher
                 ? 'bg-emerald-50 hover:bg-emerald-100/80 border-emerald-200'
                 : 'bg-slate-50 border-slate-200 opacity-70'
@@ -6612,11 +10880,7 @@ function IncomeSection({ title, total, items, positive, onSelect }) {
     <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
       <div className="bg-slate-50 px-3.5 py-2.5 flex justify-between items-center border-b border-slate-100">
         <span className="text-xs font-bold text-slate-800">{title}</span>
-        <span
-          className={`text-xs font-extrabold tabular-nums ${
-            positive ? 'text-emerald-700' : 'text-rose-600'
-          }`}
-        >
+        <span className={`text-xs font-extrabold tabular-nums ${positive ? 'text-emerald-700' : 'text-rose-600'}`}>
           {positive ? '+' : '-'}₺{formatCurrency(total)}
         </span>
       </div>
@@ -6631,14 +10895,10 @@ function IncomeSection({ title, total, items, positive, onSelect }) {
               className="px-3.5 py-2.5 flex justify-between items-center text-xs cursor-pointer hover:bg-slate-50"
             >
               <div className="min-w-0 pr-2">
-                <span className="font-mono text-[11px] font-bold text-indigo-700 mr-1.5">
-                  {item.code}
-                </span>
+                <span className="font-mono text-[11px] font-bold text-indigo-700 mr-1.5">{item.code}</span>
                 <span className="text-slate-700">{item.name}</span>
               </div>
-              <span className="font-bold text-slate-900 tabular-nums">
-                ₺{formatCurrency(item.amount)}
-              </span>
+              <span className="font-bold text-slate-900 tabular-nums">₺{formatCurrency(item.amount)}</span>
             </div>
           ))
         )}
@@ -6652,11 +10912,7 @@ function CashFlowSection({ title, total, items, onSelect }) {
     <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
       <div className="bg-slate-50 px-3.5 py-2.5 flex justify-between items-center border-b border-slate-100">
         <span className="text-xs font-bold text-slate-800">{title}</span>
-        <span
-          className={`text-xs font-extrabold tabular-nums ${
-            total >= 0 ? 'text-emerald-700' : 'text-rose-600'
-          }`}
-        >
+        <span className={`text-xs font-extrabold tabular-nums ${total >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
           {total >= 0 ? '+' : ''}₺{formatCurrency(total)}
         </span>
       </div>
@@ -6671,16 +10927,10 @@ function CashFlowSection({ title, total, items, onSelect }) {
               className="px-3.5 py-2.5 flex justify-between items-center text-xs cursor-pointer hover:bg-slate-50"
             >
               <div className="min-w-0 pr-2">
-                <span className="font-mono text-[11px] font-bold text-indigo-700 mr-1.5">
-                  {item.code}
-                </span>
+                <span className="font-mono text-[11px] font-bold text-indigo-700 mr-1.5">{item.code}</span>
                 <span className="text-slate-700">{item.name}</span>
               </div>
-              <span
-                className={`font-bold tabular-nums ${
-                  item.amount >= 0 ? 'text-emerald-700' : 'text-rose-600'
-                }`}
-              >
+              <span className={`font-bold tabular-nums ${item.amount >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
                 {item.amount >= 0 ? '+' : ''}₺{formatCurrency(item.amount)}
               </span>
             </div>
@@ -6733,7 +10983,6 @@ function SettingsAndAccountsView({
 
   return (
     <div className="p-4 space-y-5">
-      {/* Gece / Karanlık Mod Seçeneği */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-2.5">
           <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${darkMode ? 'bg-indigo-500/20 text-indigo-300' : 'bg-amber-50 text-amber-600'}`}>
@@ -6741,9 +10990,7 @@ function SettingsAndAccountsView({
           </div>
           <div>
             <p className="text-xs font-bold text-slate-900">Gece / Karanlık Mod</p>
-            <p className="text-[10px] text-slate-500">
-              {darkMode ? 'Karanlık tema aktif' : 'Aydınlık tema aktif'}
-            </p>
+            <p className="text-[10px] text-slate-500">{darkMode ? 'Karanlık tema aktif' : 'Aydınlık tema aktif'}</p>
           </div>
         </div>
         <button
@@ -6757,7 +11004,6 @@ function SettingsAndAccountsView({
         </button>
       </div>
 
-      {/* Çoklu Firma / Şirket Yönetimi Kartı */}
       <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-4 space-y-3 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -6771,7 +11017,7 @@ function SettingsAndAccountsView({
           </div>
           <button
             onClick={onOpenCompanyModal}
-            className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-3 py-1.5 rounded-xl shrink-0 active:scale-95 transition"
+            className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-3 py-1.5 rounded-xl shrink-0"
           >
             Yönet ({companies.length})
           </button>
@@ -6783,9 +11029,7 @@ function SettingsAndAccountsView({
                 key={c.id}
                 onClick={() => onSwitchCompany(c.id)}
                 className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg shrink-0 transition ${
-                  c.id === activeCompany.id
-                    ? 'bg-white text-slate-900'
-                    : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  c.id === activeCompany.id ? 'bg-white text-slate-900' : 'bg-white/10 text-slate-300'
                 }`}
               >
                 {c.name}
@@ -6795,7 +11039,6 @@ function SettingsAndAccountsView({
         )}
       </div>
 
-      {/* Kaydetme ve Yükleme (Yedekleme) */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3 shadow-sm">
         <div>
           <h2 className="text-sm font-bold text-slate-900">Veri Yedekleme (Kaydet / Yükle)</h2>
@@ -6806,14 +11049,14 @@ function SettingsAndAccountsView({
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={onExportJSON}
-            className="py-2.5 px-3 rounded-xl bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition"
+            className="py-2.5 px-3 rounded-xl bg-slate-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
           >
             <Download className="w-4 h-4 text-emerald-400" />
             <span>Kaydet (JSON)</span>
           </button>
           <button
             onClick={() => importRef.current?.click()}
-            className="py-2.5 px-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition"
+            className="py-2.5 px-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold flex items-center justify-center gap-1.5"
           >
             <Upload className="w-4 h-4" />
             <span>Yükle (JSON)</span>
@@ -6832,24 +11075,20 @@ function SettingsAndAccountsView({
         <div className="grid grid-cols-2 gap-2 pt-1">
           <button
             onClick={() => onResetData(true)}
-            className="py-2 px-2 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-semibold hover:bg-slate-200"
+            className="py-2 px-2 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-semibold"
           >
             Örnek Verileri Yükle
           </button>
           <button
             onClick={() => onResetData(false)}
-            className="py-2 px-2 rounded-xl bg-rose-50 text-rose-700 text-[11px] font-semibold hover:bg-rose-100"
+            className="py-2 px-2 rounded-xl bg-rose-50 text-rose-700 text-[11px] font-semibold"
           >
             Defteri Temizle
           </button>
         </div>
       </div>
 
-      {/* Yeni Hesap Kodu Tanımlama */}
-      <form
-        onSubmit={handleAdd}
-        className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3 shadow-sm"
-      >
+      <form onSubmit={handleAdd} className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3 shadow-sm">
         <h2 className="text-sm font-bold text-slate-900">TDHP Hesap / Muavin Ekle</h2>
         <div className="grid grid-cols-3 gap-2">
           <input
@@ -6857,33 +11096,26 @@ function SettingsAndAccountsView({
             value={newCode}
             onChange={(e) => setNewCode(e.target.value)}
             placeholder="Kod (770.08)"
-            className="col-span-1 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="col-span-1 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold"
           />
           <input
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Hesap Adı (Örn: Tatil Gideri)"
-            className="col-span-2 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="col-span-2 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
           />
         </div>
-        <button
-          type="submit"
-          className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition"
-        >
+        <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5">
           <Plus className="w-4 h-4" />
           <span>Hesap Planına Ekle</span>
         </button>
       </form>
 
-      {/* Hesap Planı Listesi */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Tek Düzen Hesap Planı ({accounts.length})
-          </h2>
-        </div>
-
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          Tek Düzen Hesap Planı ({accounts.length})
+        </h2>
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -6891,41 +11123,24 @@ function SettingsAndAccountsView({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Hesap kodu veya adı ara..."
-            className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs"
           />
         </div>
-
         <div className="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
           {filteredAccounts.map((acc) => {
             const isMain = !acc.code.includes('.');
-            const usedCount = vouchers.filter((v) =>
-              v.lines.some((l) => l.accountCode === acc.code)
-            ).length;
-
+            const usedCount = vouchers.filter((v) => v.lines.some((l) => l.accountCode === acc.code)).length;
             return (
               <div
                 key={acc.code}
-                className={`px-3.5 py-2.5 flex items-center justify-between ${
-                  isMain ? 'bg-slate-50/90' : 'pl-6'
-                }`}
+                className={`px-3.5 py-2.5 flex items-center justify-between ${isMain ? 'bg-slate-50/90' : 'pl-6'}`}
               >
-                <div
-                  onClick={() => onOpenMuavin(acc.code)}
-                  className="min-w-0 pr-2 cursor-pointer flex-1"
-                >
+                <div onClick={() => onOpenMuavin(acc.code)} className="min-w-0 pr-2 cursor-pointer flex-1">
                   <div className="flex items-center gap-2">
-                    <span
-                      className={`font-mono text-xs ${
-                        isMain ? 'font-extrabold text-slate-900' : 'font-bold text-indigo-700'
-                      }`}
-                    >
+                    <span className={`font-mono text-xs ${isMain ? 'font-extrabold text-slate-900' : 'font-bold text-indigo-700'}`}>
                       {acc.code}
                     </span>
-                    <span
-                      className={`text-xs truncate ${
-                        isMain ? 'font-bold text-slate-800' : 'text-slate-700'
-                      }`}
-                    >
+                    <span className={`text-xs truncate ${isMain ? 'font-bold text-slate-800' : 'text-slate-700'}`}>
                       {acc.name}
                     </span>
                   </div>
@@ -6936,11 +11151,7 @@ function SettingsAndAccountsView({
                       {usedCount} fiş
                     </span>
                   )}
-                  <button
-                    onClick={() => onDeleteAccount(acc.code)}
-                    className="p-1 text-slate-400 hover:text-rose-600"
-                    title="Hesabı Sil"
-                  >
+                  <button onClick={() => onDeleteAccount(acc.code)} className="p-1 text-slate-400 hover:text-rose-600">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -6954,7 +11165,7 @@ function SettingsAndAccountsView({
 }
 
 // ============================================================================
-// HIZLI HESAP EKLEME MODALI (FİŞ EKRANI İÇİNDEN)
+// MODALLAR
 // ============================================================================
 function QuickAccountModal({ onClose, onAdd }) {
   const [code, setCode] = useState('770.');
@@ -6967,10 +11178,7 @@ function QuickAccountModal({ onClose, onAdd }) {
 
   return (
     <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white rounded-2xl w-full max-w-xs p-5 shadow-xl space-y-3.5"
-      >
+      <form onSubmit={handleSubmit} className="bg-white rounded-2xl w-full max-w-xs p-5 shadow-xl space-y-3.5">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">Hızlı Muavin Hesap Ekle</h3>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700">
@@ -6978,15 +11186,13 @@ function QuickAccountModal({ onClose, onAdd }) {
           </button>
         </div>
         <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-            TDHP Hesap Kodu
-          </label>
+          <label className="block text-[11px] font-semibold text-slate-500 mb-1">TDHP Hesap Kodu</label>
           <input
             type="text"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="Örn: 770.08 veya 309.03"
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold"
             autoFocus
           />
         </div>
@@ -6997,21 +11203,14 @@ function QuickAccountModal({ onClose, onAdd }) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Örn: Evcil Hayvan Giderleri"
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
           />
         </div>
         <div className="flex gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold"
-          >
+          <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">
             İptal
           </button>
-          <button
-            type="submit"
-            className="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold"
-          >
+          <button type="submit" className="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">
             Ekle
           </button>
         </div>
@@ -7020,17 +11219,13 @@ function QuickAccountModal({ onClose, onAdd }) {
   );
 }
 
-// ============================================================================
-// İNTERAKTİF İPUCU & MUHASEBE REHBERİ MODALI (AMPUL + 4 ATEŞ BÖCEĞİ)
-// ============================================================================
 function InteractiveHintModal({ hintKey, onClose }) {
-  const [tab, setTab] = useState('page'); // page | tdhp
+  const [tab, setTab] = useState('page');
   const current = PAGE_HINTS[hintKey] || PAGE_HINTS.dashboard;
 
   return (
     <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3">
       <div className="bg-white rounded-2xl w-full max-w-sm max-h-[82vh] flex flex-col shadow-2xl border border-amber-200/80 overflow-hidden">
-        {/* Üst Parlayan Ampul & 4 Ateş Böceği Başlığı */}
         <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="relative w-10 h-10 rounded-2xl bg-amber-400/20 border border-amber-300/60 flex items-center justify-center bulb-active-glow shrink-0">
@@ -7045,35 +11240,26 @@ function InteractiveHintModal({ hintKey, onClose }) {
               <p className="text-[11px] text-slate-300">Sade ve anlaşılır rehber</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 text-slate-300 hover:text-white"
-          >
+          <button onClick={onClose} className="p-1.5 rounded-lg bg-white/10 text-slate-300 hover:text-white">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Sekme Geçişi */}
         <div className="grid grid-cols-2 gap-1.5 p-2.5 bg-slate-100 border-b border-slate-200">
           <button
             onClick={() => setTab('page')}
-            className={`py-1.5 rounded-xl text-xs font-bold transition ${
-              tab === 'page' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
-            }`}
+            className={`py-1.5 rounded-xl text-xs font-bold transition ${tab === 'page' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
           >
             Bu Sayfa Nedir?
           </button>
           <button
             onClick={() => setTab('tdhp')}
-            className={`py-1.5 rounded-xl text-xs font-bold transition ${
-              tab === 'tdhp' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
-            }`}
+            className={`py-1.5 rounded-xl text-xs font-bold transition ${tab === 'tdhp' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
           >
             TDHP Hesap Rehberi
           </button>
         </div>
 
-        {/* İçerik */}
         <div className="p-4 overflow-y-auto space-y-3 text-xs">
           {tab === 'page' ? (
             <>
@@ -7083,10 +11269,7 @@ function InteractiveHintModal({ hintKey, onClose }) {
               </div>
               <div className="space-y-2">
                 {current.steps.map((step, i) => (
-                  <div
-                    key={i}
-                    className="flex items-start gap-2.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100"
-                  >
+                  <div key={i} className="flex items-start gap-2.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
                       {i + 1}
                     </span>
@@ -7100,16 +11283,12 @@ function InteractiveHintModal({ hintKey, onClose }) {
               <div className="bg-indigo-50 border border-indigo-200/70 rounded-xl p-3 text-indigo-950">
                 <p className="font-bold">Altın Kural (Borç = Alacak)</p>
                 <p className="mt-1 leading-relaxed text-[11px]">
-                  Para veya varlık bir yere <strong>girdiğinde BORÇ</strong>, bir yerden{' '}
-                  <strong>çıktığında ALACAK</strong> yazılır. Her fişte toplam borç ile toplam alacak mutlaka eşit olmalıdır.
+                  Para veya varlık bir yere <strong>girdiğinde BORÇ</strong>, bir yerden <strong>çıktığında ALACAK</strong> yazılır.
                 </p>
               </div>
               <div className="space-y-2">
                 {TDHP_GUIDE_ITEMS.map((item) => (
-                  <div
-                    key={item.group}
-                    className="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 space-y-1"
-                  >
+                  <div key={item.group} className="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 space-y-1">
                     <p className="font-bold text-slate-900">{item.group}</p>
                     <p className="text-[11px] font-semibold text-emerald-700">{item.rule}</p>
                     <p className="text-[11px] text-slate-600 leading-snug">{item.examples}</p>
@@ -7121,10 +11300,7 @@ function InteractiveHintModal({ hintKey, onClose }) {
         </div>
 
         <div className="p-3 border-t border-slate-100 bg-slate-50">
-          <button
-            onClick={onClose}
-            className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold active:scale-95 transition"
-          >
+          <button onClick={onClose} className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">
             Anladım, Devam Et
           </button>
         </div>
@@ -7133,18 +11309,7 @@ function InteractiveHintModal({ hintKey, onClose }) {
   );
 }
 
-// ============================================================================
-// ÇOKLU FİRMA / ŞİRKET YÖNETİMİ MODALI (EKLE, DEĞİŞTİR, KALDIR)
-// ============================================================================
-function CompanyManagerModal({
-  companies,
-  activeCompany,
-  onClose,
-  onSwitch,
-  onAdd,
-  onRename,
-  onDelete,
-}) {
+function CompanyManagerModal({ companies, activeCompany, onClose, onSwitch, onAdd, onRename, onDelete }) {
   const [name, setName] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [withSamples, setWithSamples] = useState(false);
@@ -7168,9 +11333,7 @@ function CompanyManagerModal({
   };
 
   const saveEdit = (id) => {
-    if (onRename(id, editName, editSubtitle)) {
-      setEditingId(null);
-    }
+    if (onRename(id, editName, editSubtitle)) setEditingId(null);
   };
 
   return (
@@ -7190,7 +11353,6 @@ function CompanyManagerModal({
         </div>
 
         <div className="p-4 overflow-y-auto space-y-4">
-          {/* Mevcut Firmalar Listesi */}
           <div className="space-y-2">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Kayıtlı Firmalar ({companies.length})
@@ -7203,9 +11365,7 @@ function CompanyManagerModal({
                 <div
                   key={comp.id}
                   className={`rounded-xl p-3 border transition ${
-                    isActive
-                      ? 'bg-emerald-50/70 border-emerald-400'
-                      : 'bg-slate-50 border-slate-200/80'
+                    isActive ? 'bg-emerald-50/70 border-emerald-400' : 'bg-slate-50 border-slate-200/80'
                   }`}
                 >
                   {isEditing ? (
@@ -7215,36 +11375,27 @@ function CompanyManagerModal({
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
                         placeholder="Firma adı"
-                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold"
                       />
                       <input
                         type="text"
                         value={editSubtitle}
                         onChange={(e) => setEditSubtitle(e.target.value)}
                         placeholder="Açıklama (opsiyonel)"
-                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs"
                       />
                       <div className="flex gap-1.5 justify-end">
-                        <button
-                          onClick={() => setEditingId(null)}
-                          className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 text-[11px] font-semibold"
-                        >
+                        <button onClick={() => setEditingId(null)} className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 text-[11px] font-semibold">
                           Vazgeç
                         </button>
-                        <button
-                          onClick={() => saveEdit(comp.id)}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold"
-                        >
+                        <button onClick={() => saveEdit(comp.id)} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">
                           Kaydet
                         </button>
                       </div>
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2">
-                      <div
-                        onClick={() => !isActive && onSwitch(comp.id)}
-                        className={`min-w-0 flex-1 ${!isActive ? 'cursor-pointer' : ''}`}
-                      >
+                      <div onClick={() => !isActive && onSwitch(comp.id)} className={`min-w-0 flex-1 ${!isActive ? 'cursor-pointer' : ''}`}>
                         <div className="flex items-center gap-1.5">
                           <p className="text-xs font-bold text-slate-900 truncate">{comp.name}</p>
                           {isActive && (
@@ -7259,25 +11410,14 @@ function CompanyManagerModal({
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         {!isActive && (
-                          <button
-                            onClick={() => onSwitch(comp.id)}
-                            className="px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold"
-                          >
+                          <button onClick={() => onSwitch(comp.id)} className="px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold">
                             Seç
                           </button>
                         )}
-                        <button
-                          onClick={() => startEdit(comp)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-indigo-600"
-                          title="Firma Adını Değiştir"
-                        >
+                        <button onClick={() => startEdit(comp)} className="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-indigo-600">
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          onClick={() => onDelete(comp)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-rose-600"
-                          title="Firmayı Kaldır"
-                        >
+                        <button onClick={() => onDelete(comp)} className="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-rose-600">
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -7288,11 +11428,7 @@ function CompanyManagerModal({
             })}
           </div>
 
-          {/* Yeni Firma / Şirket Ekle Formu */}
-          <form
-            onSubmit={handleCreate}
-            className="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/90 space-y-2.5"
-          >
+          <form onSubmit={handleCreate} className="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/90 space-y-2.5">
             <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
               <Plus className="w-3.5 h-3.5 text-emerald-600" />
               <span>Yeni Firma / Şirket Ekle</span>
@@ -7302,14 +11438,14 @@ function CompanyManagerModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Firma / Şirket Adı (Örn: Yılmaz Ticaret Ltd.)"
-              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold"
             />
             <input
               type="text"
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
-              placeholder="Kısa not (Örn: 2026 Ticari Defter - Opsiyonel)"
-              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              placeholder="Kısa not (Opsiyonel)"
+              className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs"
             />
             <label className="flex items-center justify-between text-[11px] text-slate-600 cursor-pointer pt-0.5">
               <span>Örnek yevmiye fişleriyle başlat</span>
@@ -7320,10 +11456,7 @@ function CompanyManagerModal({
                 className="rounded accent-emerald-600 w-4 h-4"
               />
             </label>
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold active:scale-95 transition"
-            >
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
               Firmayı Ekle ve Geçiş Yap
             </button>
           </form>
@@ -7333,9 +11466,6 @@ function CompanyManagerModal({
   );
 }
 
-// ============================================================================
-// A4 YAZDIRMA / BASKI ÖNİZLEME MODALI (POP-UP GEREKTİRMEDEN ÇALIŞIR)
-// ============================================================================
 function PrintPreviewModal({ payload, fileKey, onClose, showToast }) {
   const {
     title = 'Rapor',
@@ -7359,7 +11489,6 @@ function PrintPreviewModal({ payload, fileKey, onClose, showToast }) {
   return (
     <div className="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
       <div className="bg-white text-slate-900 rounded-2xl w-full max-w-md max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
-        {/* Modal Üst Çubuğu (Yazdırılırken gizlenir) */}
         <div className="no-print-btn bg-slate-900 text-white px-4 py-3 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Printer className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -7368,40 +11497,26 @@ function PrintPreviewModal({ payload, fileKey, onClose, showToast }) {
               <p className="text-[10px] text-slate-400 truncate">{title}</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 text-slate-300 hover:text-white shrink-0"
-          >
+          <button onClick={onClose} className="p-1.5 rounded-lg bg-white/10 text-slate-300 hover:text-white shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Eylem Butonları */}
         <div className="no-print-btn bg-slate-100 px-3 py-2.5 border-b border-slate-200 grid grid-cols-3 gap-1.5 shrink-0">
-          <button
-            onClick={handleDirectPrint}
-            className="py-2 px-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition"
-          >
+          <button onClick={handleDirectPrint} className="py-2 px-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center gap-1">
             <Printer className="w-3.5 h-3.5 text-emerald-400" />
             <span>Yazdır</span>
           </button>
-          <button
-            onClick={() => generateAndDownloadPdf(payload, fileKey, showToast)}
-            className="py-2 px-2 rounded-xl bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition"
-          >
+          <button onClick={() => generateAndDownloadPdf(payload, fileKey, showToast)} className="py-2 px-2 rounded-xl bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center gap-1">
             <FileText className="w-3.5 h-3.5" />
             <span>PDF İndir</span>
           </button>
-          <button
-            onClick={() => downloadPrintableHtml(payload, fileKey, showToast)}
-            className="py-2 px-2 rounded-xl bg-white border border-slate-300 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition"
-          >
+          <button onClick={() => downloadPrintableHtml(payload, fileKey, showToast)} className="py-2 px-2 rounded-xl bg-white border border-slate-300 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1">
             <Download className="w-3.5 h-3.5 text-indigo-600" />
             <span>HTML İndir</span>
           </button>
         </div>
 
-        {/* Gerçek A4 Baskı Kağıdı Alanı */}
         <div id="tdhp-print-sheet" className="flex-1 overflow-auto p-4 bg-white text-slate-900 space-y-3">
           <div className="border-b-2 border-slate-900 pb-2.5 flex items-start justify-between gap-2">
             <div>
@@ -7453,10 +11568,7 @@ function PrintPreviewModal({ payload, fileKey, onClose, showToast }) {
                     const cells = r._cells || r;
                     const isSec = Boolean(r._section);
                     return (
-                      <tr
-                        key={rIdx}
-                        className={isSec ? 'bg-slate-200 font-bold' : rIdx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}
-                      >
+                      <tr key={rIdx} className={isSec ? 'bg-slate-200 font-bold' : rIdx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}>
                         {cells.map((cell, cIdx) => (
                           <td
                             key={cIdx}
